@@ -1,35 +1,86 @@
-
-import React from "react";
-import { Link } from "react-router-dom";
-import {
-  User,
-  Mail,
-  Lock,
-  ArrowRight,
-  Eye,
-} from "lucide-react";
+import React, { useState } from "react";
+import { Link,useNavigate } from "react-router-dom";
+import { User, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 function Register() {
+
+const navigate = useNavigate();
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    if (!name.trim()) {
+      newErrors.name = "Full name is required.";
+    } else if (name.trim().length < 3) {
+      newErrors.name = "Name must contain at least 3 characters.";
+    }
+    if (!email.trim()) {
+      newErrors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      newErrors.email = "Please enter a valid email address.";
+    }
+    if (!password) {
+      newErrors.password = "Password is required.";
+    } else if (password.length < 8) {
+      newErrors.password = "Password must contain at least 8 characters.";
+    } else if (!/[A-Z]/.test(password)) {
+      newErrors.password =
+        "Password must contain at least one uppercase letter.";
+    } else if (!/[a-z]/.test(password)) {
+      newErrors.password =
+        "Password must contain at least one lowercase letter.";
+    } else if (!/[0-9]/.test(password)) {
+      newErrors.password = "Password must contain at least one number.";
+    }
+    if (!confirmPassword) {
+      newErrors.confirmPassword = "Please confirm your password.";
+    } else if (password !== confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match.";
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const isValid = validateForm();
+
+    if (!isValid) {
+      return;
+    }
+
+    console.log("Registration form is valid:", {
+      name,
+      email,
+      password,
+    });
+
+    navigate("/login");
+  };
+
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[#080B12]">
       <div className="w-full max-w-md">
-
         {/* Heading */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-white">
-            Create Account
-          </h1>
+          <h1 className="text-3xl font-bold text-white">Create Account</h1>
 
           <p className="text-gray-400 mt-2 text-sm">
-            Join NEXCORE and build your ultimate gaming setup.
+            Join RIGFORGE and build your ultimate gaming setup.
           </p>
         </div>
 
         {/* Register Card */}
         <div className="bg-[#111827] border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-
-          <form className="space-y-5">
-
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             {/* Full Name */}
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
@@ -45,9 +96,17 @@ function Register() {
                 <input
                   type="text"
                   placeholder="Enter your full name"
-                  className="w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={`w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border ${
+                    errors.name ? "border-red-500" : "border-gray-700"
+                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
               </div>
+
+              {errors.name && (
+                <p className="text-red-400 text-xs mt-2">{errors.name}</p>
+              )}
             </div>
 
             {/* Email */}
@@ -65,9 +124,17 @@ function Register() {
                 <input
                   type="email"
                   placeholder="you@example.com"
-                  className="w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border ${
+                    errors.email ? "border-red-500" : "border-gray-700"
+                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
               </div>
+
+              {errors.email && (
+                <p className="text-red-400 text-xs mt-2">{errors.email}</p>
+              )}
             </div>
 
             {/* Password */}
@@ -83,16 +150,27 @@ function Register() {
                 />
 
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   placeholder="Create a password"
-                  className="w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border ${
+                    errors.password ? "border-red-500" : "border-gray-700"
+                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
 
-                <Eye
-                  size={18}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
-                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
+
+              {errors.password && (
+                <p className="text-red-400 text-xs mt-2">{errors.password}</p>
+              )}
             </div>
 
             {/* Confirm Password */}
@@ -108,44 +186,47 @@ function Register() {
                 />
 
                 <input
-                  type="password"
+                  type={showConfirmPassword ? "text" : "password"}
                   placeholder="Confirm your password"
-                  className="w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className={`w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border ${
+                    errors.confirmPassword
+                      ? "border-red-500"
+                      : "border-gray-700"
+                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
+
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
+                </button>
               </div>
+
+              {errors.confirmPassword && (
+                <p className="text-red-400 text-xs mt-2">
+                  {errors.confirmPassword}
+                </p>
+              )}
             </div>
 
-            {/* Terms
-            <div className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                id="terms"
-                className="w-4 h-4 mt-0.5 accent-blue-500 cursor-pointer"
-              />
-
-              <label
-                htmlFor="terms"
-                className="text-sm text-gray-400 cursor-pointer"
-              >
-                I agree to the{" "}
-                <Link
-                  to="/terms"
-                  className="text-blue-500 hover:text-blue-400 transition-colors"
-                >
-                  Terms & Conditions
-                </Link>
-              </label>
-            </div> */}
+          
 
             {/* Register Button */}
             <button
-              type="button"
+              type="submit"
               className="w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-semibold transition-all duration-200"
             >
               Create Account
               <ArrowRight size={18} />
             </button>
-
           </form>
 
           {/* Login Link */}
@@ -160,7 +241,6 @@ function Register() {
               </Link>
             </p>
           </div>
-
         </div>
       </div>
     </div>
