@@ -8,12 +8,9 @@ const connectDB = async () => {
   try {
     const connection = await mongoose.connect(process.env.MONGODB_URI)
 
-    console.log('\n========== DATABASE STATUS ==========')
     console.log('✅ MongoDB Atlas: Connected')
-    console.log(`Database: ${connection.connection.name}`)
-    console.log(`Host: ${connection.connection.host}`)
     console.log(`Connection Status: ${connection.connection.readyState}`)
-    console.log('=====================================\n')
+    console.log('==============================\n')
   } catch (error) {
     console.error('\n❌ MongoDB Atlas Connection Failed!')
     console.error(error.message)
