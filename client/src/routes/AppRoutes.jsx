@@ -1,5 +1,7 @@
 import { Routes, Route } from "react-router-dom";
+
 import MainLayout from "../layouts/MainLayout";
+import ProtectedRoute from "../components/protectedRoute";
 
 import Home from "../pages/Home";
 import Login from "../pages/Login";
@@ -10,10 +12,17 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route path="/" element={<Home />} />
+
+        {/* Public Routes */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/verify-email" element={<OTPVerification />} />
+
+        {/* Protected Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<Home />} />
+        </Route>
+
       </Route>
     </Routes>
   );

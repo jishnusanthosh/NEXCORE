@@ -1,16 +1,13 @@
-
 import express from "express";
-import {
-  registerUser,
-  verifyEmail,
-} from "../controllers/authController.js";
+
+import { registerUser } from "../controllers/registerController.js";
+import { loginUser } from "../controllers/loginController.js";
+import { verifyEmail } from "../controllers/otpController.js";
 
 const router = express.Router();
 
-// Register a new user
 router.post("/register", registerUser);
-
-// Verify user's email OTP
+router.post("/login", loginUser);
 router.post("/verify-email", verifyEmail);
 
 export default router;
