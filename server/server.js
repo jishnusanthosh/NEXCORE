@@ -4,7 +4,9 @@ import dotenv from "dotenv";
 import cors from "cors";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
-
+import adminAuthRoutes from "./routes/adminAuthRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+import userRoutes from "./routes/userRoutes.js"
 dotenv.config();
 
 const app = express();
@@ -23,6 +25,9 @@ app.use(express.json());
 
 // 3. Register API routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/products", userRoutes);
+app.use("/api/v1/admin/auth", adminAuthRoutes);
+app.use("/api/v1/admin", adminRoutes);
 
 const startServer = async () => {
   try {

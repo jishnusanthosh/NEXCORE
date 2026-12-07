@@ -1,8 +1,8 @@
 import express from "express";
 
-import { registerUser } from "../controllers/registerController.js";
-import { loginUser } from "../controllers/loginController.js";
-import { verifyEmail } from "../controllers/otpController.js";
+import { registerUser } from "../controllers/user/registerController.js";
+import { loginUser } from "../controllers/user/loginController.js";
+import { verifyEmail } from "../controllers/user/otpController.js";
 
 const router = express.Router();
 

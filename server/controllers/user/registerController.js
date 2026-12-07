@@ -1,8 +1,8 @@
 
-import User from "../models/User.js";
+import User from "../../models/User.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import sendVerificationEmail from "../services/emailServices.js";
+import sendVerificationEmail from "../../services/emailServices.js";
 
 const generateOTP = () => {
   return crypto.randomInt(100000, 1000000).toString();
