@@ -1,52 +1,77 @@
 
 import mongoose from "mongoose";
 
-const userSchema = new mongoose.Schema(
+const productSchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: true,
       trim: true,
     },
-
-    email: {
+    brand: {
       type: String,
       required: true,
-      unique: true,
-      lowercase: true,
       trim: true,
     },
-
-    password: {
+    category: {
       type: String,
       required: true,
+      enum: [
+        "CPU",
+        "GPU",
+        "Motherboard",
+        "RAM",
+        "Storage",
+        "Power Supply",
+        "Cabinet",
+        "Cooler",
+        "Monitor",
+        "Keyboard",
+        "Mouse",
+        "Headset",
+        "Console",
+        "Controller",
+        "Speaker",
+        "Streaming Gear",
+        "Gaming Laptop",
+      ],
     },
-
-    isEmailVerified: {
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    images: {
+      type: [String],
+      required: true,
+      validate: {
+        validator: (images) => images.length >= 1 && images.length <= 5,
+        message: "A product must have between 1 and 5 images",
+      },
+    },
+    stock: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+    specifications: {
+      type: Map,
+      of: String,
+      default: {},
+    },
+    isFeatured: {
       type: Boolean,
       default: false,
     },
-
-    otpHash: {
-      type: String,
-      default: null,
-    },
-
-    otpExpiresAt: {
-      type: Date,
-      default: null,
-    },
-
-    otpLastSentAt: {
-      type: Date,
-      default: null,
-    },
-
-    role: {
-      type: String,
-      enum: ["user", "admin"],
-      default: "user",
-      immutable: true,
+    isActive: {
+      type: Boolean,
+      default: true,
     },
   },
   {
@@ -54,6 +79,6 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-const User = mongoose.model("User", userSchema);
+const Product = mongoose.model("Product", productSchema);
 
-export default User;
+export default Product;

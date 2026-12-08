@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 import CategorySection from "../components/CategorySection";
-
+import FeaturedProducts from "../components/FeaturedProducts";
 const Home = () => {
   return (
     <main className="space-y-24 pb-20 bg-dark-950 text-forge-text overflow-hidden">
@@ -108,16 +108,10 @@ const Home = () => {
       </section>
 
 
-      {/* ========================================
-          2. SHOP BY CATEGORY
-      ======================================== */}
+   
       <CategorySection />
 
-
-      {/* ========================================
-          3. FEATURED PRODUCTS
-          We will add this section next.
-      ======================================== */}
+<FeaturedProducts />
 
 
       {/* ========================================

@@ -1,0 +1,452 @@
+
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  Package,
+  ArrowUpRight,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+
+const API_URL = import.meta.env.VITE_API_URL;
+const PRODUCTS_PER_PAGE = 12;
+
+const categories = [
+  "All Products",
+  "CPU",
+  "GPU",
+  "Motherboard",
+  "RAM",
+  "Storage",
+  "Power Supply",
+  "Cabinet",
+  "Cooler",
+  "Monitor",
+  "Keyboard",
+  "Mouse",
+  "Headset",
+  "Console",
+  "Controller",
+  "Speaker",
+  "Streaming Gear",
+  "Gaming Laptop",
+];
+
+const Catalogue = () => {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const selectedCategory =
+    searchParams.get("category") || "All Products";
+
+  const serverURL = API_URL.replace(/\/api\/v1\/?$/, "");
+
+  // Fetch products from backend
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const query =
+          selectedCategory === "All Products"
+            ? ""
+            : `?category=${encodeURIComponent(selectedCategory)}`;
+
+        const response = await fetch(`${API_URL}/products${query}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to fetch products");
+        }
+
+        setProducts(data.products || []);
+      } catch (error) {
+        setError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, [selectedCategory]);
+
+  // Change category
+  const handleCategoryChange = (category) => {
+    if (category === "All Products") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ category });
+    }
+  };
+
+  // Filter and sort products
+  const filteredProducts = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
+    const minimum = minPrice === "" ? null : Number(minPrice);
+    const maximum = maxPrice === "" ? null : Number(maxPrice);
+
+    return products
+      .filter((product) => {
+        const matchesSearch =
+          product.name.toLowerCase().includes(searchText) ||
+          product.brand.toLowerCase().includes(searchText);
+
+        const matchesMin =
+          minimum === null || product.price >= minimum;
+
+        const matchesMax =
+          maximum === null || product.price <= maximum;
+
+        return matchesSearch && matchesMin && matchesMax;
+      })
+      .sort((a, b) => {
+        if (sort === "low") {
+          return a.price - b.price;
+        }
+
+        if (sort === "high") {
+          return b.price - a.price;
+        }
+
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+  }, [products, search, sort, minPrice, maxPrice]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, sort, minPrice, maxPrice, selectedCategory]);
+
+  // Pagination
+  const totalPages = Math.ceil(
+    filteredProducts.length / PRODUCTS_PER_PAGE
+  );
+
+  const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
+
+  const currentProducts = filteredProducts.slice(
+    startIndex,
+    startIndex + PRODUCTS_PER_PAGE
+  );
+
+  // Image URL
+  const getImageURL = (image) => {
+    if (!image) return "";
+
+    return image.startsWith("http")
+      ? image
+      : `${serverURL}${image}`;
+  };
+
+  // Clear all filters
+  const clearFilters = () => {
+    setSearch("");
+    setSort("newest");
+    setMinPrice("");
+    setMaxPrice("");
+    setSearchParams({});
+  };
+
+  return (
+    <section className="min-h-screen bg-[#080B12] px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+
+        {/* Page Heading */}
+        <div className="mb-10">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-blue-500">
+            NEXCORE Store
+          </p>
+
+          <h1 className="text-3xl font-bold text-white sm:text-4xl">
+            Explore Our Products
+          </h1>
+
+          <p className="mt-3 text-gray-400">
+            Discover PC components, gaming laptops and accessories
+            for your ultimate gaming setup.
+          </p>
+        </div>
+
+        {/* Categories */}
+        <div className="mb-10">
+          <h2 className="mb-4 text-lg font-semibold text-white">
+            Shop by Category
+          </h2>
+
+          <div className="flex flex-wrap gap-3">
+            {categories.map((category) => (
+              <button
+                key={category}
+                onClick={() => handleCategoryChange(category)}
+                className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+                  selectedCategory === category
+                    ? "border-blue-500 bg-blue-500 text-white"
+                    : "border-[#263244] bg-[#111827] text-gray-300 hover:border-blue-500 hover:text-white"
+                }`}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row">
+          <div className="relative flex-1">
+            <Search
+              size={20}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+            />
+
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search products or brands..."
+              className="w-full rounded-xl border border-[#263244] bg-[#111827] py-3 pl-12 pr-4 text-white outline-none placeholder:text-gray-500 focus:border-blue-500"
+            />
+          </div>
+
+          {/* Sorting */}
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="rounded-xl border border-[#263244] bg-[#111827] px-4 py-3 text-white outline-none focus:border-blue-500"
+          >
+            <option value="newest">Newest First</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+          </select>
+        </div>
+
+        {/* Price Filters */}
+        <div className="mb-10 rounded-xl border border-[#263244] bg-[#111827] p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <SlidersHorizontal size={18} className="text-blue-400" />
+
+            <h2 className="font-semibold text-white">
+              Filter by Price
+            </h2>
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <input
+              type="number"
+              min="0"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              placeholder="Minimum price (₹)"
+              className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 text-white outline-none focus:border-blue-500 sm:max-w-xs"
+            />
+
+            <span className="text-gray-500">to</span>
+
+            <input
+              type="number"
+              min="0"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              placeholder="Maximum price (₹)"
+              className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 text-white outline-none focus:border-blue-500 sm:max-w-xs"
+            />
+
+            <button
+              onClick={clearFilters}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#263244] px-4 py-3 text-sm text-gray-300 transition hover:border-red-500 hover:text-red-400"
+            >
+              <X size={16} />
+              Clear Filters
+            </button>
+          </div>
+        </div>
+
+        {/* Product Heading */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-white">
+              {selectedCategory}
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-400">
+              {filteredProducts.length} products found
+            </p>
+          </div>
+
+          <span className="text-sm text-gray-400">
+            Showing{" "}
+            {filteredProducts.length === 0 ? 0 : startIndex + 1}
+            {"–"}
+            {Math.min(
+              startIndex + PRODUCTS_PER_PAGE,
+              filteredProducts.length
+            )}{" "}
+            of {filteredProducts.length}
+          </span>
+        </div>
+
+        {/* Loading */}
+        {loading && (
+          <div className="py-20 text-center text-gray-400">
+            Loading products...
+          </div>
+        )}
+
+        {/* Error */}
+        {!loading && error && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center text-red-400">
+            {error}
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && !error && filteredProducts.length === 0 && (
+          <div className="rounded-xl border border-[#263244] bg-[#111827] py-20 text-center">
+            <Package
+              className="mx-auto mb-4 text-gray-500"
+              size={40}
+            />
+
+            <h3 className="text-xl font-semibold text-white">
+              No Products Found
+            </h3>
+
+            <p className="mt-2 text-gray-400">
+              Try changing your search or filters.
+            </p>
+
+            <button
+              onClick={clearFilters}
+              className="mt-5 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-600"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
+
+        {/* Product Grid */}
+        {!loading && !error && currentProducts.length > 0 && (
+          <>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {currentProducts.map((product) => (
+                <Link
+                  key={product._id}
+                  to={`/product/${product._id}`}
+                  className="group overflow-hidden rounded-2xl border border-[#263244] bg-[#111827] transition hover:-translate-y-1 hover:border-blue-500/70"
+                >
+                  {/* Product Image */}
+                  <div className="flex h-56 items-center justify-center overflow-hidden bg-[#0D1420]">
+                    {product.images?.[0] ? (
+                      <img
+                        src={getImageURL(product.images[0])}
+                        alt={product.name}
+                        loading="lazy"
+                        className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <Package
+                        size={48}
+                        className="text-gray-600"
+                      />
+                    )}
+                  </div>
+
+                  {/* Product Information */}
+                  <div className="p-5">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-400">
+                      {product.brand} · {product.category}
+                    </p>
+
+                    <h3 className="min-h-12 text-lg font-semibold text-white transition group-hover:text-blue-400">
+                      {product.name}
+                    </h3>
+
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xl font-bold text-white">
+                        ₹{product.price.toLocaleString("en-IN")}
+                      </span>
+
+                      <ArrowUpRight
+                        size={20}
+                        className="text-blue-400 transition group-hover:translate-x-1 group-hover:-translate-y-1"
+                      />
+                    </div>
+
+                    <p
+                      className={`mt-3 text-sm ${
+                        product.stock > 0
+                          ? "text-green-400"
+                          : "text-red-400"
+                      }`}
+                    >
+                      {product.stock > 0
+                        ? `${product.stock} in stock`
+                        : "Out of stock"}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="mt-12 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.max(1, prev - 1))
+                  }
+                  disabled={currentPage === 1}
+                  className="rounded-lg border border-[#263244] px-4 py-2 text-sm text-white transition hover:border-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                ).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`h-10 w-10 rounded-lg border text-sm transition ${
+                      currentPage === page
+                        ? "border-blue-500 bg-blue-500 text-white"
+                        : "border-[#263244] text-gray-300 hover:border-blue-500"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) =>
+                      Math.min(totalPages, prev + 1)
+                    )
+                  }
+                  disabled={currentPage === totalPages}
+                  className="rounded-lg border border-[#263244] px-4 py-2 text-sm text-white transition hover:border-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+      </div>
+    </section>
+  );
+};
+
+export default Catalogue;

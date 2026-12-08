@@ -3,6 +3,8 @@ import express from "express";
 
 import adminAuthMiddleware from "../middleware/adminAuthMiddleware.js";
 
+
+import upload from "../middleware/uploadMiddleware.js";
 import {
   getAllProducts,
   addProduct,
@@ -12,19 +14,19 @@ import {
 
 const router = express.Router();
 
-// All routes below require admin authentication
+
 router.use(adminAuthMiddleware);
 
-// GET: View all products
+
 router.get("/products", getAllProducts);
 
-// POST: Add new product
-router.post("/products", addProduct);
 
-// PUT: Update product
+router.post("/products", upload.array("images", 5), addProduct);
+
+
 router.put("/products/:id", updateProduct);
 
-// DELETE: Delete product
+
 router.delete("/products/:id", deleteProduct);
 
 export default router;

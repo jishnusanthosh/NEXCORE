@@ -16,9 +16,11 @@ export const getAllProducts = async (req, res) => {
       products,
     });
   } catch (error) {
+    console.error("GET ALL PRODUCTS ERROR:", error);
+
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch products",
+      message: error.message,
     });
   }
 };
@@ -33,7 +35,6 @@ export const addProduct = async (req, res) => {
       category,
       description,
       price,
-      image,
       stock,
       specifications,
       isFeatured,
@@ -46,8 +47,9 @@ export const addProduct = async (req, res) => {
       !category ||
       !description ||
       price === undefined ||
-      !image ||
-      stock === undefined
+      price === "" ||
+      stock === undefined ||
+      stock === ""
     ) {
       return res.status(400).json({
         success: false,
@@ -55,17 +57,28 @@ export const addProduct = async (req, res) => {
       });
     }
 
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload at least one product image",
+      });
+    }
+
+    const images = req.files.map(
+      (file) => `/uploads/products/${file.filename}`
+    );
+
     const product = await Product.create({
       name,
       brand,
       category,
       description,
-      price,
-      image,
-      stock,
+      price: Number(price),
+      images,
+      stock: Number(stock),
       specifications,
-      isFeatured,
-      isActive,
+      isFeatured: isFeatured === "true",
+      isActive: isActive === "true",
     });
 
     return res.status(201).json({
@@ -107,7 +120,6 @@ export const updateProduct = async (req, res) => {
       "category",
       "description",
       "price",
-      "image",
       "stock",
       "specifications",
       "isFeatured",
@@ -121,6 +133,24 @@ export const updateProduct = async (req, res) => {
         updateData[field] = req.body[field];
       }
     });
+
+    if (req.body.price !== undefined) {
+      updateData.price = Number(req.body.price);
+    }
+
+    if (req.body.stock !== undefined) {
+      updateData.stock = Number(req.body.stock);
+    }
+
+    if (req.body.isFeatured !== undefined) {
+      updateData.isFeatured = req.body.isFeatured === "true" ||
+        req.body.isFeatured === true;
+    }
+
+    if (req.body.isActive !== undefined) {
+      updateData.isActive = req.body.isActive === "true" ||
+        req.body.isActive === true;
+    }
 
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({

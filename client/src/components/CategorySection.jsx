@@ -99,14 +99,18 @@ const categories = [
     value: "Streaming Gear",
     image: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=900",
   },
+  {
+    name: "Gaming Laptops",
+    description: "Powerful gaming on the go",
+    value: "Gaming Laptop",
+    image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=900",
+  },
 ];
 
 function CategorySection() {
   return (
     <section className="px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
-
-        {/* Section Heading */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5 mb-10">
           <div>
             <p className="text-blue-500 text-sm font-semibold uppercase tracking-[0.2em] mb-3">
@@ -132,7 +136,6 @@ function CategorySection() {
           </Link>
         </div>
 
-        {/* Category Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {categories.map((category) => (
             <Link
@@ -140,7 +143,6 @@ function CategorySection() {
               to={`/catalogue?category=${encodeURIComponent(category.value)}`}
               className="group relative h-64 overflow-hidden rounded-2xl border border-[#263244] bg-[#111827] transition-all duration-300 hover:border-blue-500/70 hover:-translate-y-1"
             >
-              {/* Background Image */}
               <div
                 className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
                 style={{
@@ -148,13 +150,10 @@ function CategorySection() {
                 }}
               />
 
-              {/* Gradient Overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-[#080B12] via-[#080B12]/55 to-transparent" />
 
-              {/* Hover Overlay */}
               <div className="absolute inset-0 bg-blue-500/0 transition-colors duration-300 group-hover:bg-blue-500/10" />
 
-              {/* Content */}
               <div className="absolute inset-0 flex items-end justify-between gap-3 p-5">
                 <div className="min-w-0">
                   <h3 className="text-lg font-bold text-white group-hover:text-blue-300 transition-colors duration-300">
@@ -173,7 +172,6 @@ function CategorySection() {
             </Link>
           ))}
         </div>
-
       </div>
     </section>
   );
