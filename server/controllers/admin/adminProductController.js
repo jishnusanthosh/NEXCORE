@@ -1,5 +1,7 @@
 
 import mongoose from "mongoose";
+import { unlink } from "fs/promises";
+import path from "path";
 import Product from "../../models/Products.js";
 
 // GET ALL PRODUCTS
@@ -114,6 +116,15 @@ export const updateProduct = async (req, res) => {
       });
     }
 
+    const product = await Product.findById(id);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
     const allowedFields = [
       "name",
       "brand",
@@ -143,36 +154,72 @@ export const updateProduct = async (req, res) => {
     }
 
     if (req.body.isFeatured !== undefined) {
-      updateData.isFeatured = req.body.isFeatured === "true" ||
+      updateData.isFeatured =
+        req.body.isFeatured === "true" ||
         req.body.isFeatured === true;
     }
 
     if (req.body.isActive !== undefined) {
-      updateData.isActive = req.body.isActive === "true" ||
+      updateData.isActive =
+        req.body.isActive === "true" ||
         req.body.isActive === true;
+    }
+
+    if (req.body.specifications !== undefined) {
+      try {
+        updateData.specifications =
+          typeof req.body.specifications === "string"
+            ? JSON.parse(req.body.specifications)
+            : req.body.specifications;
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid product specifications",
+        });
+      }
+    }
+
+    // Replace existing images only when new images are uploaded
+    if (req.files && req.files.length > 0) {
+      updateData.images = req.files.map(
+        (file) => `/uploads/products/${file.filename}`
+      );
     }
 
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({
         success: false,
-        message: "No valid product fields provided for update",
+        message: "No product fields provided for update",
       });
     }
 
-    const product = await Product.findByIdAndUpdate(
-      id,
-      { $set: updateData },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+    const oldImages = [...product.images];
 
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found",
-      });
+    product.set(updateData);
+    await product.save();
+
+    // Delete replaced local images after successful update
+    if (updateData.images) {
+      const oldLocalImages = oldImages.filter((image) =>
+        image.startsWith("/uploads/products/")
+      );
+
+      await Promise.all(
+        oldLocalImages.map(async (image) => {
+          try {
+            await unlink(
+              path.join(
+                process.cwd(),
+                "uploads",
+                "products",
+                path.basename(image)
+              )
+            );
+          } catch {
+            // Ignore files that are already missing
+          }
+        })
+      );
     }
 
     return res.status(200).json({

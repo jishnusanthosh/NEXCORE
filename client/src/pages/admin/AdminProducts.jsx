@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Trash2,
   X,
+  Pencil,
 } from "lucide-react";
 import ImageUploader from "../../components/admin/ImageUploader";
 
@@ -28,7 +29,7 @@ const categories = [
   "Controller",
   "Speaker",
   "Streaming Gear",
-    "Gaming Laptop",
+  "Gaming Laptop",
 ];
 
 const initialForm = {
@@ -47,6 +48,8 @@ function AdminProducts() {
   const [products, setProducts] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [existingImages, setExistingImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -63,6 +66,7 @@ function AdminProducts() {
       : `${serverUrl}${image}`;
   };
 
+  // FETCH PRODUCTS
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
@@ -91,6 +95,7 @@ function AdminProducts() {
     fetchProducts();
   }, [fetchProducts]);
 
+  // FORM INPUT CHANGE
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
 
@@ -100,11 +105,49 @@ function AdminProducts() {
     }));
   };
 
+  // OPEN ADD FORM
+  const handleAddProduct = () => {
+    setForm(initialForm);
+    setExistingImages([]);
+    setEditingId(null);
+    setMessage("");
+    setShowForm(true);
+  };
+
+  // OPEN EDIT FORM
+  const handleEditProduct = (product) => {
+    setForm({
+      name: product.name || "",
+      brand: product.brand || "",
+      category: product.category || "CPU",
+      description: product.description || "",
+      price: product.price ?? "",
+      images: [],
+      stock: product.stock ?? "",
+      isFeatured: product.isFeatured ?? false,
+      isActive: product.isActive ?? true,
+    });
+
+    setExistingImages(product.images || []);
+    setEditingId(product._id);
+    setMessage("");
+    setShowForm(true);
+  };
+
+  // CLOSE FORM
+  const handleCloseForm = () => {
+    setShowForm(false);
+    setForm(initialForm);
+    setExistingImages([]);
+    setEditingId(null);
+  };
+
+  // ADD / UPDATE PRODUCT
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
 
-    if (form.images.length === 0) {
+    if (!editingId && form.images.length === 0) {
       setMessage("Please upload at least one product image");
       return;
     }
@@ -127,8 +170,12 @@ function AdminProducts() {
         formData.append("images", image);
       });
 
-      const response = await fetch(`${API_URL}/admin/products`, {
-        method: "POST",
+      const url = editingId
+        ? `${API_URL}/admin/products/${editingId}`
+        : `${API_URL}/admin/products`;
+
+      const response = await fetch(url, {
+        method: editingId ? "PUT" : "POST",
         headers: {
           Authorization: `Bearer ${adminToken}`,
         },
@@ -138,13 +185,22 @@ function AdminProducts() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to add product");
+        throw new Error(
+          data.message ||
+            (editingId
+              ? "Failed to update product"
+              : "Failed to add product")
+        );
       }
 
-      setMessage("Product added successfully");
-      setForm(initialForm);
-      setShowForm(false);
-      fetchProducts();
+      setMessage(
+        editingId
+          ? "Product updated successfully"
+          : "Product added successfully"
+      );
+
+      handleCloseForm();
+      await fetchProducts();
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -152,6 +208,7 @@ function AdminProducts() {
     }
   };
 
+  // DELETE PRODUCT
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?"
@@ -173,7 +230,10 @@ function AdminProducts() {
         throw new Error(data.message || "Failed to delete product");
       }
 
-      setProducts((prev) => prev.filter((product) => product._id !== id));
+      setProducts((prev) =>
+        prev.filter((product) => product._id !== id)
+      );
+
       setMessage("Product deleted successfully");
     } catch (error) {
       setMessage(error.message);
@@ -182,6 +242,7 @@ function AdminProducts() {
 
   return (
     <div className="space-y-6 text-[#E5E7EB]">
+      {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Product Management</h1>
@@ -197,17 +258,16 @@ function AdminProducts() {
             disabled={loading}
             className="flex items-center gap-2 rounded-lg border border-[#263244] px-4 py-2 hover:bg-[#111827] disabled:opacity-50"
           >
-            <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+            <RefreshCw
+              size={17}
+              className={loading ? "animate-spin" : ""}
+            />
             Refresh
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setForm(initialForm);
-              setMessage("");
-              setShowForm(true);
-            }}
+            onClick={handleAddProduct}
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-700"
           >
             <Plus size={18} />
@@ -216,23 +276,31 @@ function AdminProducts() {
         </div>
       </div>
 
+      {/* MESSAGE */}
       {message && (
         <div className="flex items-center justify-between rounded-lg border border-[#263244] bg-[#111827] px-4 py-3 text-sm">
           <span>{message}</span>
-          <button type="button" onClick={() => setMessage("")}>
+
+          <button
+            type="button"
+            onClick={() => setMessage("")}
+          >
             <X size={17} />
           </button>
         </div>
       )}
 
+      {/* ADD / EDIT FORM */}
       {showForm && (
         <div className="rounded-xl border border-[#263244] bg-[#111827] p-6">
           <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Add New Product</h2>
+            <h2 className="text-lg font-semibold">
+              {editingId ? "Edit Product" : "Add New Product"}
+            </h2>
 
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={handleCloseForm}
               className="text-gray-400 hover:text-white"
             >
               <X size={20} />
@@ -240,11 +308,13 @@ function AdminProducts() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* PRODUCT DETAILS */}
             <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm text-gray-300">
                   Product Name
                 </label>
+
                 <input
                   name="name"
                   value={form.name}
@@ -259,6 +329,7 @@ function AdminProducts() {
                 <label className="mb-2 block text-sm text-gray-300">
                   Brand
                 </label>
+
                 <input
                   name="brand"
                   value={form.brand}
@@ -273,6 +344,7 @@ function AdminProducts() {
                 <label className="mb-2 block text-sm text-gray-300">
                   Category
                 </label>
+
                 <select
                   name="category"
                   value={form.category}
@@ -291,6 +363,7 @@ function AdminProducts() {
                 <label className="mb-2 block text-sm text-gray-300">
                   Price (₹)
                 </label>
+
                 <input
                   type="number"
                   name="price"
@@ -307,6 +380,7 @@ function AdminProducts() {
                 <label className="mb-2 block text-sm text-gray-300">
                   Stock
                 </label>
+
                 <input
                   type="number"
                   name="stock"
@@ -320,10 +394,12 @@ function AdminProducts() {
               </div>
             </div>
 
+            {/* DESCRIPTION */}
             <div>
               <label className="mb-2 block text-sm text-gray-300">
                 Description
               </label>
+
               <textarea
                 name="description"
                 value={form.description}
@@ -335,19 +411,52 @@ function AdminProducts() {
               />
             </div>
 
-            <ImageUploader
-              images={form.images}
-              setImages={(updater) =>
-                setForm((prev) => ({
-                  ...prev,
-                  images:
-                    typeof updater === "function"
-                      ? updater(prev.images)
-                      : updater,
-                }))
-              }
-            />
+            {/* EXISTING IMAGES */}
+            {editingId && (
+              <div>
+                <label className="mb-3 block text-sm text-gray-300">
+                  Current Product Images
+                </label>
 
+                <div className="flex flex-wrap gap-3">
+                  {existingImages.map((image, index) => (
+                    <img
+                      key={`${image}-${index}`}
+                      src={getImageUrl(image)}
+                      alt={`Current product ${index + 1}`}
+                      className="h-24 w-24 rounded-lg border border-[#263244] bg-[#080B12] object-contain p-2"
+                    />
+                  ))}
+                </div>
+
+                <p className="mt-3 text-xs text-gray-400">
+                  Upload new images below to replace the current gallery.
+                  Leave the uploader empty to keep these images.
+                </p>
+              </div>
+            )}
+
+            {/* IMAGE UPLOADER */}
+            <div>
+              <label className="mb-3 block text-sm text-gray-300">
+                {editingId ? "Replace Product Images" : "Product Images"}
+              </label>
+
+              <ImageUploader
+                images={form.images}
+                setImages={(updater) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    images:
+                      typeof updater === "function"
+                        ? updater(prev.images)
+                        : updater,
+                  }))
+                }
+              />
+            </div>
+
+            {/* PRODUCT OPTIONS */}
             <div className="flex flex-wrap gap-6">
               <label className="flex items-center gap-2 text-sm text-gray-300">
                 <input
@@ -372,10 +481,11 @@ function AdminProducts() {
               </label>
             </div>
 
+            {/* FORM BUTTONS */}
             <div className="flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={handleCloseForm}
                 className="rounded-lg border border-[#263244] px-5 py-2 hover:bg-[#080B12]"
               >
                 Cancel
@@ -386,13 +496,18 @@ function AdminProducts() {
                 disabled={saving}
                 className="rounded-lg bg-blue-600 px-5 py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
               >
-                {saving ? "Saving..." : "Save Product"}
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Update Product"
+                    : "Save Product"}
               </button>
             </div>
           </form>
         </div>
       )}
 
+      {/* PRODUCT TABLE */}
       <div className="overflow-x-auto rounded-xl border border-[#263244] bg-[#111827]">
         <table className="w-full min-w-[750px] text-left text-sm">
           <thead className="border-b border-[#263244] text-gray-400">
@@ -422,7 +537,10 @@ function AdminProducts() {
               </tr>
             ) : (
               products.map((product) => (
-                <tr key={product._id} className="hover:bg-[#080B12]/60">
+                <tr
+                  key={product._id}
+                  className="hover:bg-[#080B12]/60"
+                >
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
                       {product.images?.[0] ? (
@@ -433,7 +551,10 @@ function AdminProducts() {
                         />
                       ) : (
                         <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#080B12]">
-                          <Package size={20} className="text-gray-500" />
+                          <Package
+                            size={20}
+                            className="text-gray-500"
+                          />
                         </div>
                       )}
 
@@ -454,7 +575,9 @@ function AdminProducts() {
                     ₹{Number(product.price).toLocaleString("en-IN")}
                   </td>
 
-                  <td className="px-5 py-4">{product.stock}</td>
+                  <td className="px-5 py-4">
+                    {product.stock}
+                  </td>
 
                   <td className="px-5 py-4">
                     <span
@@ -468,15 +591,26 @@ function AdminProducts() {
                     </span>
                   </td>
 
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(product._id)}
-                      className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
-                      title="Delete product"
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                  <td className="px-5 py-4">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleEditProduct(product)}
+                        className="rounded-lg p-2 text-blue-400 hover:bg-blue-500/10"
+                        title="Edit product"
+                      >
+                        <Pencil size={17} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(product._id)}
+                        className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
+                        title="Delete product"
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
