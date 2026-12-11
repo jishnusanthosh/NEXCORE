@@ -1,5 +1,5 @@
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -7,7 +7,7 @@ import {
   CreditCard,
   Users,
   BarChart3,
-  Settings,
+  LogOut,
 } from "lucide-react";
 
 const menuItems = [
@@ -41,21 +41,23 @@ const menuItems = [
     path: "/admin/analytics",
     icon: BarChart3,
   },
-  {
-    name: "Settings",
-    path: "/admin/settings",
-    icon: Settings,
-  },
 ];
 
 function AdminSidebar() {
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    localStorage.removeItem("adminToken");
+    navigate("/admin/login", { replace: true });
+  };
+
   return (
-    <aside className="w-64 min-h-screen bg-[#111827] border-r border-[#263244] p-4">
-      <h2 className="text-lg font-bold text-white mb-6">
+    <aside className="flex min-h-screen w-64 flex-col border-r border-[#263244] bg-[#111827] p-4">
+      <h2 className="mb-6 text-lg font-bold text-white">
         Admin Panel
       </h2>
 
-      <nav className="space-y-2">
+      <nav className="flex-1 space-y-2">
         {menuItems.map((item) => {
           const Icon = item.icon;
 
@@ -64,7 +66,7 @@ function AdminSidebar() {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                `flex items-center gap-3 rounded-lg px-4 py-3 transition-colors ${
                   isActive
                     ? "bg-blue-500 text-white"
                     : "text-gray-400 hover:bg-[#1F2937] hover:text-white"
@@ -72,6 +74,7 @@ function AdminSidebar() {
               }
             >
               <Icon size={19} />
+
               <span className="text-sm font-medium">
                 {item.name}
               </span>
@@ -79,6 +82,16 @@ function AdminSidebar() {
           );
         })}
       </nav>
+
+      <button
+        onClick={handleLogout}
+        className="mt-6 flex w-full items-center gap-3 rounded-lg border border-red-500/20 px-4 py-3 text-red-400 transition-colors hover:bg-red-500 hover:text-white"
+      >
+        <LogOut size={19} />
+        <span className="text-sm font-medium">
+          Logout
+        </span>
+      </button>
     </aside>
   );
 }
