@@ -1,77 +1,53 @@
 
 import mongoose from "mongoose";
 
-const productSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: true,
+      required: [true, "Name is required"],
+      trim: true,
+      minlength: [3, "Name must contain at least 3 characters"],
+    },
+
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
       trim: true,
     },
-    brand: {
+
+    password: {
       type: String,
-      required: true,
-      trim: true,
+      required: [true, "Password is required"],
+      minlength: [8, "Password must contain at least 8 characters"],
     },
-    category: {
+
+    role: {
       type: String,
-      required: true,
-      enum: [
-        "CPU",
-        "GPU",
-        "Motherboard",
-        "RAM",
-        "Storage",
-        "Power Supply",
-        "Cabinet",
-        "Cooler",
-        "Monitor",
-        "Keyboard",
-        "Mouse",
-        "Headset",
-        "Console",
-        "Controller",
-        "Speaker",
-        "Streaming Gear",
-        "Gaming Laptop",
-      ],
+      enum: ["user", "admin"],
+      default: "user",
     },
-    description: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    price: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-    images: {
-      type: [String],
-      required: true,
-      validate: {
-        validator: (images) => images.length >= 1 && images.length <= 5,
-        message: "A product must have between 1 and 5 images",
-      },
-    },
-    stock: {
-      type: Number,
-      required: true,
-      default: 0,
-      min: 0,
-    },
-    specifications: {
-      type: Map,
-      of: String,
-      default: {},
-    },
-    isFeatured: {
+
+    isEmailVerified: {
       type: Boolean,
       default: false,
     },
-    isActive: {
-      type: Boolean,
-      default: true,
+
+    otpHash: {
+      type: String,
+      default: null,
+    },
+
+    otpExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    otpLastSentAt: {
+      type: Date,
+      default: null,
     },
   },
   {
@@ -79,6 +55,7 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-const Product = mongoose.model("Product", productSchema);
+const User =
+  mongoose.models.User || mongoose.model("User", userSchema);
 
-export default Product;
+export default User;

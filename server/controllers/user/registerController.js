@@ -21,18 +21,21 @@ export const registerUser = async (req, res) => {
 
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
+        success: false,
         message: "Please fill all fields",
       });
     }
 
     if (name.trim().length < 3 || password.length < 8) {
       return res.status(400).json({
-        message: "Name must have 3 characters and password 8 characters",
+        success: false,
+        message: "Invalid name or password length",
       });
     }
 
     if (!process.env.OTP_SECRET) {
       return res.status(500).json({
+        success: false,
         message: "OTP configuration missing",
       });
     }
@@ -43,6 +46,7 @@ export const registerUser = async (req, res) => {
 
     if (existingUser) {
       return res.status(409).json({
+        success: false,
         message: existingUser.isEmailVerified
           ? "Email already registered"
           : "Please verify your existing account",
@@ -50,6 +54,8 @@ export const registerUser = async (req, res) => {
     }
 
     const otp = generateOTP();
+
+    console.log("Registration: creating user...");
 
     const user = await User.create({
       name: name.trim(),
@@ -61,23 +67,41 @@ export const registerUser = async (req, res) => {
       role: "user",
     });
 
+    console.log("Registration: user saved:", user._id.toString());
+
     try {
       await sendVerificationEmail(user.email, otp);
-    } catch (error) {
-      await User.findByIdAndDelete(user._id);
-      throw error;
+
+      console.log("Registration: verification email sent");
+    } catch (emailError) {
+      console.error("Registration email failed:", emailError.message);
+
+      return res.status(201).json({
+        success: true,
+        emailSent: false,
+        message: "Account created, but verification email could not be sent. Please request a new OTP.",
+        email: user.email,
+      });
     }
 
     return res.status(201).json({
       success: true,
+      emailSent: true,
       message: "Registration successful. Check your email for OTP",
       email: user.email,
     });
-
   } catch (error) {
-    console.log("Registration error:", error.message);
+    console.error("Registration error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered",
+      });
+    }
 
     return res.status(500).json({
+      success: false,
       message: "Registration failed. Please try again",
     });
   }

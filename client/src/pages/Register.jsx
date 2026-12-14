@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   User,
@@ -10,7 +10,7 @@ import {
   EyeOff,
 } from "lucide-react";
 
-function Register() {
+const Register = () => {
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -45,11 +45,9 @@ function Register() {
     } else if (password.length < 8) {
       newErrors.password = "Password must contain at least 8 characters.";
     } else if (!/[A-Z]/.test(password)) {
-      newErrors.password =
-        "Password must contain at least one uppercase letter.";
+      newErrors.password = "Password must contain an uppercase letter.";
     } else if (!/[a-z]/.test(password)) {
-      newErrors.password =
-        "Password must contain at least one lowercase letter.";
+      newErrors.password = "Password must contain a lowercase letter.";
     } else if (!/[0-9]/.test(password)) {
       newErrors.password = "Password must contain at least one number.";
     }
@@ -70,9 +68,7 @@ function Register() {
 
     setServerError("");
 
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
 
     try {
       setLoading(true);
@@ -92,10 +88,12 @@ function Register() {
         }
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.message || "Registration failed.");
+        throw new Error(
+          data.message || `Registration failed (${response.status})`
+        );
       }
 
       navigate("/verify-email", {
@@ -111,28 +109,22 @@ function Register() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[#080B12]">
+    <div className="flex min-h-[85vh] items-center justify-center bg-[#080B12] px-4 py-12">
       <div className="w-full max-w-md">
-
-        {/* Heading */}
-        <div className="text-center mb-8">
+        <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-white">
             Create Account
           </h1>
 
-          <p className="text-gray-400 mt-2 text-sm">
-            Join RIGFORGE and build your ultimate gaming setup.
+          <p className="mt-2 text-sm text-gray-400">
+            Join NEXCORE and build your ultimate gaming experience.
           </p>
         </div>
 
-        {/* Register Card */}
-        <div className="bg-[#111827] border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-
+        <div className="rounded-2xl border border-gray-800 bg-[#111827] p-6 shadow-xl sm:p-8">
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
-
-            {/* Full Name */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="mb-2 block text-sm font-medium text-gray-300">
                 Full Name
               </label>
 
@@ -147,22 +139,21 @@ function Register() {
                   placeholder="Enter your full name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className={`w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border ${
+                  className={`h-12 w-full rounded-lg border bg-[#080B12] pl-11 pr-4 text-white outline-none transition-all placeholder:text-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${
                     errors.name ? "border-red-500" : "border-gray-700"
-                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  }`}
                 />
               </div>
 
               {errors.name && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="mt-2 text-xs text-red-400">
                   {errors.name}
                 </p>
               )}
             </div>
 
-            {/* Email */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="mb-2 block text-sm font-medium text-gray-300">
                 Email Address
               </label>
 
@@ -177,22 +168,21 @@ function Register() {
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={`w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border ${
+                  className={`h-12 w-full rounded-lg border bg-[#080B12] pl-11 pr-4 text-white outline-none transition-all placeholder:text-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${
                     errors.email ? "border-red-500" : "border-gray-700"
-                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  }`}
                 />
               </div>
 
               {errors.email && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="mt-2 text-xs text-red-400">
                   {errors.email}
                 </p>
               )}
             </div>
 
-            {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="mb-2 block text-sm font-medium text-gray-300">
                 Password
               </label>
 
@@ -207,30 +197,30 @@ function Register() {
                   placeholder="Create a password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className={`w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border ${
+                  className={`h-12 w-full rounded-lg border bg-[#080B12] pl-11 pr-12 text-white outline-none transition-all placeholder:text-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${
                     errors.password ? "border-red-500" : "border-gray-700"
-                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  }`}
                 />
 
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
+                  onClick={() => setShowPassword((previous) => !previous)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 transition-colors hover:text-blue-500"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
 
               {errors.password && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="mt-2 text-xs text-red-400">
                   {errors.password}
                 </p>
               )}
             </div>
 
-            {/* Confirm Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="mb-2 block text-sm font-medium text-gray-300">
                 Confirm Password
               </label>
 
@@ -245,19 +235,24 @@ function Register() {
                   placeholder="Confirm your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border ${
+                  className={`h-12 w-full rounded-lg border bg-[#080B12] pl-11 pr-12 text-white outline-none transition-all placeholder:text-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${
                     errors.confirmPassword
                       ? "border-red-500"
                       : "border-gray-700"
-                  } text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  }`}
                 />
 
                 <button
                   type="button"
                   onClick={() =>
-                    setShowConfirmPassword(!showConfirmPassword)
+                    setShowConfirmPassword((previous) => !previous)
                   }
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
+                  aria-label={
+                    showConfirmPassword
+                      ? "Hide confirm password"
+                      : "Show confirm password"
+                  }
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 transition-colors hover:text-blue-500"
                 >
                   {showConfirmPassword ? (
                     <EyeOff size={18} />
@@ -268,51 +263,44 @@ function Register() {
               </div>
 
               {errors.confirmPassword && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="mt-2 text-xs text-red-400">
                   {errors.confirmPassword}
                 </p>
               )}
             </div>
 
-            {/* Backend Error */}
             {serverError && (
-              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
-                <p className="text-red-400 text-sm">
-                  {serverError}
-                </p>
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+                <p className="text-sm text-red-400">{serverError}</p>
               </div>
             )}
 
-            {/* Register Button */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 disabled:bg-blue-500/50 disabled:cursor-not-allowed text-white font-semibold transition-all duration-200"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 font-semibold text-white transition-all duration-200 hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-500/50"
             >
               {loading ? "Creating Account..." : "Create Account"}
 
               {!loading && <ArrowRight size={18} />}
             </button>
-
           </form>
 
-          {/* Login Link */}
-          <div className="mt-7 pt-6 border-t border-gray-800 text-center">
+          <div className="mt-7 border-t border-gray-800 pt-6 text-center">
             <p className="text-sm text-gray-400">
               Already have an account?{" "}
               <Link
                 to="/login"
-                className="text-blue-500 hover:text-blue-400 font-semibold transition-colors"
+                className="font-semibold text-blue-500 transition-colors hover:text-blue-400"
               >
                 Sign In
               </Link>
             </p>
           </div>
-
         </div>
       </div>
     </div>
   );
-}
+};
 
 export default Register;
