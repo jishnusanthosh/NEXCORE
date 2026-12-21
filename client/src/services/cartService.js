@@ -3,6 +3,11 @@ import axios from "axios";
 
 const API_URL = import.meta.env.VITE_API_URL + "/cart";
 
+// Notify Navbar when cart changes
+const updateCartCount = () => {
+  window.dispatchEvent(new Event("cartUpdated"));
+};
+
 // Get Cart
 export const getCart = async () => {
   const token = localStorage.getItem("token");
@@ -30,6 +35,8 @@ export const addToCart = async (productId) => {
     }
   );
 
+  updateCartCount();
+
   return response.data;
 };
 
@@ -47,6 +54,8 @@ export const updateCart = async (productId, quantity) => {
     }
   );
 
+  updateCartCount();
+
   return response.data;
 };
 
@@ -63,6 +72,8 @@ export const removeFromCart = async (productId) => {
     }
   );
 
+  updateCartCount();
+
   return response.data;
 };
 
@@ -75,6 +86,8 @@ export const clearCart = async () => {
       Authorization: `Bearer ${token}`,
     },
   });
+
+  updateCartCount();
 
   return response.data;
 };

@@ -12,32 +12,69 @@ import {
   LogOut,
 } from "lucide-react";
 
+import { getCart } from "../services/cartService";
+
 const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
+  // Get saved user during initial render
+  const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem("user");
 
-    if (token && savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch (error) {
-        setUser(null);
-      }
-    } else {
-      setUser(null);
+    try {
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
     }
-  }, [location]);
+  });
 
+  const [cartCount, setCartCount] = useState(0);
+
+  // Fetch Cart
+  useEffect(() => {
+    const fetchCart = async () => {
+      try {
+        const result = await getCart();
+
+        const count = result.cart.items.reduce(
+          (total, item) => total + item.quantity,
+          0
+        );
+
+        setCartCount(count);
+      } catch (error) {
+        console.log("Cart error:", error);
+      }
+    };
+
+    const handleCartUpdate = () => {
+      if (localStorage.getItem("token")) {
+        fetchCart();
+      } else {
+        setCartCount(0);
+      }
+    };
+
+    if (localStorage.getItem("token") && user) {
+      fetchCart();
+    }
+
+    window.addEventListener("cartUpdated", handleCartUpdate);
+
+    return () => {
+      window.removeEventListener("cartUpdated", handleCartUpdate);
+    };
+  }, [location, user]);
+
+  // Logout
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
 
     setUser(null);
+    setCartCount(0);
+
     navigate("/login");
   };
 
@@ -46,7 +83,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20 gap-4">
 
-        
+          {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group flex-shrink-0">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-blue-500 p-[2px] transition-transform duration-300 group-hover:scale-105 shadow-[0_0_20px_rgba(59,130,246,0.3)]">
               <div className="w-full h-full bg-[#080B12] rounded-[10px] flex items-center justify-center">
@@ -81,11 +118,17 @@ const Navbar = () => {
 
           {/* Navigation Links */}
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
-            <Link to="/" className="transition-colors duration-300 hover:text-blue-500 text-[#E5E7EB]">
+            <Link
+              to="/"
+              className="transition-colors duration-300 hover:text-blue-500 text-[#E5E7EB]"
+            >
               Home
             </Link>
 
-            <Link to="/catalogue" className="transition-colors duration-300 hover:text-blue-500 text-[#E5E7EB]">
+            <Link
+              to="/catalogue"
+              className="transition-colors duration-300 hover:text-blue-500 text-[#E5E7EB]"
+            >
               Components
             </Link>
 
@@ -116,6 +159,12 @@ const Navbar = () => {
               title="Cart"
             >
               <ShoppingCart className="w-5 h-5" />
+
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 flex items-center justify-center rounded-full bg-blue-500 text-white text-[10px] font-bold">
+                  {cartCount}
+                </span>
+              )}
             </Link>
 
             {/* Authentication */}
@@ -175,7 +224,7 @@ const Navbar = () => {
               </>
             )}
 
-           
+            {/* Mobile Menu */}
             <button
               type="button"
               aria-label="Menu"
