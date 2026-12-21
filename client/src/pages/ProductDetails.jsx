@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Package, ShoppingCart } from "lucide-react";
+import { addToCart } from "../services/cartService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -12,6 +13,7 @@ function ProductDetails() {
   const [selectedImage, setSelectedImage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const serverURL = API_URL.replace(/\/api\/v1\/?$/, "");
 
@@ -44,6 +46,26 @@ function ProductDetails() {
     if (!image) return "";
 
     return image.startsWith("http") ? image : `${serverURL}${image}`;
+  };
+
+  // Add to Cart
+  const handleAddToCart = async () => {
+    if (!localStorage.getItem("token")) {
+      alert("Please login to add products to cart");
+      return;
+    }
+
+    try {
+      setAdding(true);
+
+      await addToCart(product._id);
+
+      alert("Product added to cart successfully!");
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to add product");
+    } finally {
+      setAdding(false);
+    }
   };
 
   if (loading) {
@@ -150,6 +172,7 @@ function ProductDetails() {
               <h2 className="mb-3 text-lg font-semibold text-white">
                 Description
               </h2>
+
               <p className="whitespace-pre-line text-sm leading-7 text-gray-400">
                 {product.description}
               </p>
@@ -182,11 +205,16 @@ function ProductDetails() {
 
             <button
               type="button"
-              disabled={product.stock <= 0}
+              onClick={handleAddToCart}
+              disabled={product.stock <= 0 || adding}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ShoppingCart size={19} />
-              {product.stock > 0 ? "Add to Cart" : "Out of Stock"}
+              {adding
+                ? "Adding..."
+                : product.stock > 0
+                  ? "Add to Cart"
+                  : "Out of Stock"}
             </button>
           </div>
         </div>

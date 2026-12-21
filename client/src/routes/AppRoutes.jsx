@@ -12,6 +12,7 @@ import Register from "../pages/Register";
 import OTPVerification from "../pages/OTPVerification";
 import ProductDetails from "../pages/ProductDetails";
 import Catalogue from "../pages/Catalogue";
+import Cart from "../pages/Cart";
 
 import AdminLogin from "../pages/admin/AdminLogin";
 import AdminDashboard from "../pages/admin/AdminDashboard";
@@ -27,6 +28,7 @@ function AppRoutes() {
         <Route path="/verify-email" element={<OTPVerification />} />
         <Route path="/product/:id" element={<ProductDetails />} />
         <Route path="/catalogue" element={<Catalogue />} />
+        <Route path="/cart" element={<Cart />} />
         <Route element={<ProtectedRoute />}>
           {/* Customer protected routes will go here */}
         </Route>
