@@ -10,6 +10,8 @@ import adminRoutes from "./routes/adminRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
+import addressRoutes from "./routes/addressRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
 
 dotenv.config();
 
@@ -21,6 +23,12 @@ app.use(
   })
 );
 
+// Stripe Webhook - must come before express.json()
+app.use(
+  "/api/v1/orders/webhook",
+  express.raw({ type: "application/json" })
+);
+
 app.use(express.json());
 
 app.use("/api/v1/auth", authRoutes);
@@ -28,6 +36,8 @@ app.use("/api/v1/products", userRoutes);
 app.use("/api/v1/admin/auth", adminAuthRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/cart", cartRoutes);
+app.use("/api/v1/addresses", addressRoutes);
+app.use("/api/v1/orders", orderRoutes);
 
 // AI Chat Routes
 app.use("/api/v1/ai", chatRoutes);

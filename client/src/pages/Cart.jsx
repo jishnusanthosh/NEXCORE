@@ -1,12 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
-import {
-  getCart,
-  updateCart,
-  removeFromCart,
-} from "../services/cartService";
+import { getCart, updateCart, removeFromCart } from "../services/cartService";
 
 const Cart = () => {
   const [cart, setCart] = useState([]);
@@ -27,12 +22,29 @@ const Cart = () => {
     fetchCart();
   }, []);
 
+
+  const SERVER_URL = import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, "");
+
+const getImageURL = (image) => {
+  if (!image) return "";
+
+  return image.startsWith("http")
+    ? image
+    : `${SERVER_URL}${image.startsWith("/") ? "" : "/uploads/"}${image}`;
+};
+
+
+
+
+
+
+
   const handleQuantity = async (productId, quantity) => {
     if (quantity < 1) return;
 
     try {
       await updateCart(productId, quantity);
-      fetchCart();
+      await fetchCart();
     } catch (error) {
       console.log(error);
     }
@@ -41,7 +53,7 @@ const Cart = () => {
   const handleRemove = async (productId) => {
     try {
       await removeFromCart(productId);
-      fetchCart();
+      await fetchCart();
     } catch (error) {
       console.log(error);
     }
@@ -49,11 +61,17 @@ const Cart = () => {
 
   const total = cart.reduce(
     (sum, item) => sum + item.product.price * item.quantity,
-    0
+    0,
   );
 
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+
   if (loading) {
-    return <div className="p-10 text-center">Loading cart...</div>;
+    return (
+      <div className="min-h-screen bg-[#080B12] p-10 text-center text-white">
+        Loading cart...
+      </div>
+    );
   }
 
   return (
@@ -63,104 +81,114 @@ const Cart = () => {
 
         {cart.length === 0 ? (
           <div className="py-20 text-center">
-            <ShoppingBag size={55} className="mx-auto mb-4 text-gray-500" />
+            <ShoppingBag size={45} className="mx-auto mb-4 text-gray-500" />
             <h2 className="text-xl font-semibold">Your cart is empty</h2>
+
             <Link
-              to="/products"
+              to="/catalogue"
               className="mt-5 inline-block rounded-lg bg-blue-600 px-6 py-3"
             >
               Continue Shopping
             </Link>
           </div>
         ) : (
-          <div className="grid gap-8 md:grid-cols-3">
-            <div className="space-y-4 md:col-span-2">
+          <div className="grid gap-6 md:grid-cols-3">
+            {/* Cart Items */}
+            <div className="space-y-3 md:col-span-2">
               {cart.map((item) => (
                 <div
                   key={item._id}
-                  className="flex flex-col gap-4 rounded-xl border border-gray-800 bg-[#111827] p-5 sm:flex-row sm:items-center"
+                  className="flex items-center gap-4 rounded-xl border border-gray-800 bg-[#111827] p-4"
                 >
+                  {/* Small Product Image */}
                   <img
-                    src={`http://localhost:5000/uploads/${item.product.images[0]}`}
+                    src={getImageURL(item.product.images?.[0])}
                     alt={item.product.name}
-                    className="h-24 w-24 rounded-lg object-cover"
+                    onError={(e) => {
+                      console.log("Image failed:", e.target.src);
+                    }}
+                    className="h-16 w-16 rounded-lg bg-[#080B12] object-contain"
                   />
 
-                  <div className="flex-1">
-                    <h3 className="font-semibold">{item.product.name}</h3>
-                    <p className="mt-1 text-gray-400">
+                  {/* Product Details */}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-semibold">
+                      {item.product.name}
+                    </h3>
+
+                    <p className="mt-1 text-sm text-gray-400">
                       ₹{item.product.price.toLocaleString("en-IN")}
                     </p>
 
-                    <div className="mt-3 flex items-center gap-3">
+                    {/* Quantity */}
+                    <div className="mt-2 flex items-center gap-3">
                       <button
                         onClick={() =>
-                          handleQuantity(
-                            item.product._id,
-                            item.quantity - 1
-                          )
+                          handleQuantity(item.product._id, item.quantity - 1)
                         }
-                        className="rounded bg-gray-800 p-2"
                         disabled={item.quantity <= 1}
+                        className="rounded bg-gray-800 p-1.5 disabled:opacity-40"
                       >
-                        <Minus size={16} />
+                        <Minus size={14} />
                       </button>
 
-                      <span>{item.quantity}</span>
+                      <span className="text-sm">{item.quantity}</span>
 
                       <button
                         onClick={() =>
-                          handleQuantity(
-                            item.product._id,
-                            item.quantity + 1
-                          )
+                          handleQuantity(item.product._id, item.quantity + 1)
                         }
-                        className="rounded bg-gray-800 p-2"
+                        className="rounded bg-gray-800 p-1.5"
                       >
-                        <Plus size={16} />
+                        <Plus size={14} />
                       </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 sm:flex-col">
-                    <p className="font-semibold">
-                      ₹{(item.product.price * item.quantity).toLocaleString("en-IN")}
+                  {/* Subtotal and Remove */}
+                  <div className="flex flex-col items-end gap-3">
+                    <p className="text-sm font-semibold">
+                      ₹
+                      {(item.product.price * item.quantity).toLocaleString(
+                        "en-IN",
+                      )}
                     </p>
 
                     <button
                       onClick={() => handleRemove(item.product._id)}
                       className="text-red-500 hover:text-red-400"
+                      title="Remove product"
                     >
-                      <Trash2 size={20} />
+                      <Trash2 size={17} />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="h-fit rounded-xl border border-gray-800 bg-[#111827] p-6">
-              <h2 className="mb-5 text-xl font-semibold">Order Summary</h2>
+            {/* Order Summary */}
+            <div className="h-fit rounded-xl border border-gray-800 bg-[#111827] p-5">
+              <h2 className="mb-5 text-lg font-semibold">Order Summary</h2>
 
-              <div className="flex justify-between text-gray-400">
+              <div className="flex justify-between text-sm text-gray-400">
                 <span>Total Items</span>
-                <span>
-                  {cart.reduce((sum, item) => sum + item.quantity, 0)}
-                </span>
+                <span>{totalItems}</span>
               </div>
 
               <div className="mt-4 flex justify-between border-t border-gray-700 pt-4">
                 <span className="font-semibold">Total</span>
+
                 <span className="text-xl font-bold text-blue-400">
                   ₹{total.toLocaleString("en-IN")}
                 </span>
               </div>
 
-              <button
-                className="mt-6 w-full rounded-lg bg-blue-600 py-3 font-semibold hover:bg-blue-700"
-                onClick={() => alert("Checkout coming soon")}
-              >
-                Proceed to Checkout
-              </button>
+              <Link
+  to="/checkout"
+  className="mt-6 block w-full rounded-lg bg-blue-600 py-3 text-center text-sm font-semibold hover:bg-blue-700"
+>
+  Proceed to Checkout
+</Link>
             </div>
           </div>
         )}

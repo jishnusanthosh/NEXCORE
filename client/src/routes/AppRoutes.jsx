@@ -1,3 +1,4 @@
+
 import { Routes, Route } from "react-router-dom";
 
 import MainLayout from "../layouts/MainLayout";
@@ -13,10 +14,14 @@ import OTPVerification from "../pages/OTPVerification";
 import ProductDetails from "../pages/ProductDetails";
 import Catalogue from "../pages/Catalogue";
 import Cart from "../pages/Cart";
+import Checkout from "../pages/Checkout";
+import OrderHistory from "../pages/OrderHistory";
+import Profile from "../pages/Profile";
 
 import AdminLogin from "../pages/admin/AdminLogin";
 import AdminDashboard from "../pages/admin/AdminDashboard";
 import AdminProducts from "../pages/admin/AdminProducts";
+
 function AppRoutes() {
   return (
     <Routes>
@@ -28,9 +33,12 @@ function AppRoutes() {
         <Route path="/verify-email" element={<OTPVerification />} />
         <Route path="/product/:id" element={<ProductDetails />} />
         <Route path="/catalogue" element={<Catalogue />} />
-        <Route path="/cart" element={<Cart />} />
+
         <Route element={<ProtectedRoute />}>
-          {/* Customer protected routes will go here */}
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/orders" element={<OrderHistory />} />
+          <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>
 

@@ -10,6 +10,7 @@ import {
   Menu,
   ChevronDown,
   LogOut,
+  Package,
 } from "lucide-react";
 
 import { getCart } from "../services/cartService";
@@ -18,7 +19,6 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Get saved user during initial render
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem("user");
 
@@ -58,6 +58,8 @@ const Navbar = () => {
 
     if (localStorage.getItem("token") && user) {
       fetchCart();
+    } else {
+      setCartCount(0);
     }
 
     window.addEventListener("cartUpdated", handleCartUpdate);
@@ -170,6 +172,16 @@ const Navbar = () => {
             {/* Authentication */}
             {user ? (
               <>
+                {/* My Orders */}
+                <Link
+                  to="/orders"
+                  className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg border border-[#374151] text-gray-300 hover:border-blue-500 hover:text-blue-400 transition-all duration-300"
+                  title="My Orders"
+                >
+                  <Package className="w-4 h-4" />
+                  <span className="text-xs font-semibold">My Orders</span>
+                </Link>
+
                 {/* Profile */}
                 <Link
                   to="/profile"
