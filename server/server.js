@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 
 import connectDB from "./config/db.js";
+
 import authRoutes from "./routes/authRoutes.js";
 import adminAuthRoutes from "./routes/adminAuthRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -12,18 +13,15 @@ import chatRoutes from "./routes/chatRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import addressRoutes from "./routes/addressRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
 
 dotenv.config();
 
 const app = express();
 
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL,
-  })
-);
+app.use(cors({ origin: process.env.CLIENT_URL }));
 
-// Stripe Webhook - must come before express.json()
+// Stripe webhook must receive the raw request body
 app.use(
   "/api/v1/orders/webhook",
   express.raw({ type: "application/json" })
@@ -31,6 +29,7 @@ app.use(
 
 app.use(express.json());
 
+// API routes
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/products", userRoutes);
 app.use("/api/v1/admin/auth", adminAuthRoutes);
@@ -38,10 +37,10 @@ app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/cart", cartRoutes);
 app.use("/api/v1/addresses", addressRoutes);
 app.use("/api/v1/orders", orderRoutes);
-
-// AI Chat Routes
 app.use("/api/v1/ai", chatRoutes);
+app.use("/api/v1/profile", profileRoutes);
 
+// Static uploads
 app.use("/uploads", express.static("uploads"));
 
 const startServer = async () => {
