@@ -1,6 +1,7 @@
 
 import { useEffect, useRef } from "react";
 import { Bot, User, LoaderCircle } from "lucide-react";
+import ProductRecommendation from "./ProductRecommendation";
 
 const ChatMessages = ({ messages = [], loading = false }) => {
   const messagesEndRef = useRef(null);
@@ -47,27 +48,39 @@ const ChatMessages = ({ messages = [], loading = false }) => {
             )}
 
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 ${
+              className={`min-w-0 ${
                 isUser
-                  ? "rounded-tr-sm bg-blue-600 text-white"
-                  : "rounded-tl-sm border border-[#263244] bg-[#111827] text-gray-200"
+                  ? "max-w-[85%]"
+                  : "w-full max-w-[90%]"
               }`}
             >
-              <p className="whitespace-pre-wrap break-words">
-                {message.content}
-              </p>
-
-              {message.createdAt && (
-                <p
-                  className={`mt-2 text-[10px] ${
-                    isUser ? "text-blue-100" : "text-gray-500"
-                  }`}
-                >
-                  {new Date(message.createdAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+              <div
+                className={`rounded-2xl px-4 py-3 text-sm leading-6 ${
+                  isUser
+                    ? "rounded-tr-sm bg-blue-600 text-white"
+                    : "rounded-tl-sm border border-[#263244] bg-[#111827] text-gray-200"
+                }`}
+              >
+                <p className="whitespace-pre-wrap break-words">
+                  {message.content}
                 </p>
+
+                {message.createdAt && (
+                  <p
+                    className={`mt-2 text-[10px] ${
+                      isUser ? "text-blue-100" : "text-gray-500"
+                    }`}
+                  >
+                    {new Date(message.createdAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                )}
+              </div>
+
+              {!isUser && message.products?.length > 0 && (
+                <ProductRecommendation products={message.products} />
               )}
             </div>
 

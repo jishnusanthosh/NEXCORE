@@ -7,7 +7,6 @@ import ChatHeader from "./ChatHeader";
 import ChatHistory from "./ChatHistory";
 import ChatMessages from "./ChatMessages";
 import ChatInput from "./ChatInput";
-import ProductRecommendation from "./ProductRecommendation";
 
 import {
   createChat,
@@ -27,72 +26,77 @@ const AIChatModal = ({ onClose }) => {
   const [chats, setChats] = useState([]);
   const [activeChatId, setActiveChatId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [products, setProducts] = useState([]);
 
   const [loading, setLoading] = useState(false);
- const [historyLoading, setHistoryLoading] = useState(
-  () => Boolean(localStorage.getItem("token"))
-);
+
+  const [historyLoading, setHistoryLoading] = useState(
+    () => Boolean(localStorage.getItem("token"))
+  );
+
   const [error, setError] = useState("");
 
   // LOAD PREVIOUS CONVERSATIONS
-useEffect(() => {
-  if (!isAuthenticated) return;
+  useEffect(() => {
+    if (!isAuthenticated) return;
 
-  let cancelled = false;
+    let cancelled = false;
 
-  const loadChats = async () => {
-    try {
-      const data = await getChats();
-
-      if (cancelled) return;
-
-      setChats(data.chats);
-
-      if (data.chats.length > 0) {
-        const latestChat = data.chats[0];
-        const result = await getChatById(latestChat._id);
+    const loadChats = async () => {
+      try {
+        const data = await getChats();
 
         if (cancelled) return;
 
-        setActiveChatId(result.chat._id);
-        setMessages(result.chat.messages || []);
-      } else {
-        const result = await createChat();
+        setChats(data.chats);
 
-        if (cancelled) return;
+        if (data.chats.length > 0) {
+          const latestChat = data.chats[0];
 
-        setChats([result.chat]);
-        setActiveChatId(result.chat._id);
-        setMessages([]);
+          const result = await getChatById(latestChat._id);
+
+          if (cancelled) return;
+
+          setActiveChatId(result.chat._id);
+          setMessages(result.chat.messages || []);
+        } else {
+          const result = await createChat();
+
+          if (cancelled) return;
+
+          setChats([result.chat]);
+          setActiveChatId(result.chat._id);
+          setMessages([]);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setHistoryLoading(false);
+        }
       }
-    } catch (err) {
-      if (!cancelled) {
-        setError(err.message);
-      }
-    } finally {
-      if (!cancelled) {
-        setHistoryLoading(false);
-      }
-    }
-  };
+    };
 
-  loadChats();
+    loadChats();
 
-  return () => {
-    cancelled = true;
-  };
-}, [isAuthenticated]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   // CREATE NEW CHAT
   const handleNewChat = async () => {
     try {
       setError("");
-      setProducts([]);
 
       const result = await createChat();
 
-      setChats((previous) => [result.chat, ...previous]);
+      setChats((previous) => [
+        result.chat,
+        ...previous,
+      ]);
+
       setActiveChatId(result.chat._id);
       setMessages([]);
     } catch (err) {
@@ -104,7 +108,6 @@ useEffect(() => {
   const handleSelectChat = async (chatId) => {
     try {
       setError("");
-      setProducts([]);
       setHistoryLoading(true);
 
       const result = await getChatById(chatId);
@@ -135,17 +138,19 @@ useEffect(() => {
 
     setError("");
     setLoading(true);
-    setProducts([]);
 
     try {
       const result = await sendMessage(activeChatId, message);
 
+      // Update messages with the complete backend response
       setMessages(result.chat.messages || []);
-      setProducts(result.products || []);
 
+      // Update chat history
       setChats((previous) => [
         result.chat,
-        ...previous.filter((chat) => chat._id !== result.chat._id),
+        ...previous.filter(
+          (chat) => chat._id !== result.chat._id
+        ),
       ]);
     } catch (err) {
       setMessages(previousMessages);
@@ -174,7 +179,6 @@ useEffect(() => {
 
       if (activeChatId === chatId) {
         setMessages([]);
-        setProducts([]);
         setActiveChatId(null);
 
         if (remainingChats.length > 0) {
@@ -207,7 +211,9 @@ useEffect(() => {
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
       }}
     >
       <div className="flex h-[90vh] max-h-[800px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#263244] bg-[#080B12] shadow-2xl">
@@ -268,18 +274,10 @@ useEffect(() => {
                   Loading conversations...
                 </div>
               ) : (
-                <>
-                  <ChatMessages
-                    messages={messages}
-                    loading={loading}
-                  />
-
-                  {products.length > 0 && (
-                    <div className="max-h-64 overflow-y-auto px-5 pb-3">
-                      <ProductRecommendation products={products} />
-                    </div>
-                  )}
-                </>
+                <ChatMessages
+                  messages={messages}
+                  loading={loading}
+                />
               )}
 
               <ChatInput

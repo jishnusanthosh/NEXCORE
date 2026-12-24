@@ -13,6 +13,10 @@ const messageSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    products: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
     createdAt: {
       type: Date,
       default: Date.now,

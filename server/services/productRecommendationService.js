@@ -17,18 +17,8 @@ const categoryKeywords = {
   Console: ["console", "playstation", "xbox"],
   Controller: ["controller", "gamepad"],
   Speaker: ["speaker", "speakers"],
-  "Streaming Gear": [
-    "streaming gear",
-    "webcam",
-    "microphone",
-    "mic",
-  ],
-  "Gaming Laptop": [
-    "gaming laptop",
-    "laptop",
-    "notebook",
-    "notebook computer",
-  ],
+  "Streaming Gear": ["streaming gear", "webcam", "microphone", "mic"],
+  "Gaming Laptop": ["gaming laptop", "laptop", "notebook"],
 };
 
 const getBudget = (message) => {
@@ -36,44 +26,44 @@ const getBudget = (message) => {
 
   const amountPattern = "(\\d+(?:\\.\\d+)?)\\s*(k|thousand|l|lakh)?";
 
-  const currencyRegex = new RegExp(
-    `(?:₹|rs\\.?|inr)\\s*${amountPattern}`,
-    "i"
-  );
+  const patterns = [
+    new RegExp(`(?:₹|rs\\.?|inr)\\s*${amountPattern}`, "i"),
+    new RegExp(
+      `(?:budget|under|below|within|around|maximum|max)\\s*(?:of|is|around)?\\s*(?:₹|rs\\.?|inr)?\\s*${amountPattern}`,
+      "i"
+    ),
+    new RegExp(`${amountPattern}\\s*(?:budget|maximum|max)`, "i"),
+  ];
 
-  const budgetRegex = new RegExp(
-    `(?:budget|under|below|within|around|range of|maximum|max)\\s*(?:of|is|around)?\\s*(?:₹|rs\\.?|inr)?\\s*${amountPattern}`,
-    "i"
-  );
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
 
-  const match =
-    text.match(currencyRegex) ||
-    text.match(budgetRegex);
+    if (!match) continue;
 
-  if (!match) return null;
+    const amount = Number(match[1]);
+    const unit = match[2]?.toLowerCase();
 
-  const amount = Number(match[1]);
-  const unit = match[2]?.toLowerCase();
+    let budget = amount;
 
-  let budget = amount;
+    if (unit === "k" || unit === "thousand") {
+      budget *= 1000;
+    }
 
-  if (unit === "k" || unit === "thousand") {
-    budget *= 1000;
+    if (unit === "l" || unit === "lakh") {
+      budget *= 100000;
+    }
+
+    if (Number.isFinite(budget) && budget >= 1000) {
+      return budget;
+    }
   }
 
-  if (unit === "l" || unit === "lakh") {
-    budget *= 100000;
-  }
-
-  return Number.isFinite(budget) && budget >= 1000
-    ? budget
-    : null;
+  return null;
 };
 
 const getCategories = (message) => {
   const text = message.toLowerCase();
 
-  // CAD and drafting-related requests usually require a laptop.
   const laptopIntent =
     /\b(autocad|auto cad|cad|drafting|draftsman|draftsmen|draftman|draughtsman)\b/i.test(
       text
@@ -83,12 +73,13 @@ const getCategories = (message) => {
     return ["Gaming Laptop"];
   }
 
-  // Custom desktop PC build.
-  if (
-    /gaming pc|custom pc|desktop pc|build a pc|pc build|computer build/i.test(
+  const desktopBuildIntent =
+    /\b(pc|desktop|computer)\b/i.test(text) &&
+    /\b(build|assemble|assembling|editing|video editing|gaming|workstation|rendering|design|suggest|recommend)\b/i.test(
       text
-    )
-  ) {
+    );
+
+  if (desktopBuildIntent) {
     return [
       "CPU",
       "GPU",
@@ -108,11 +99,98 @@ const getCategories = (message) => {
     .map(([category]) => category);
 };
 
+// Find products using their actual names
+const getExactProduct = async (message) => {
+  const searchText = message
+    .toLowerCase()
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!searchText) return [];
+
+  // First check exact product name
+  const exactProduct = await Product.findOne({
+    isActive: true,
+    stock: { $gt: 0 },
+    name: { $regex: `^${searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+  })
+    .select(
+      "name brand category description price stock specifications images"
+    )
+    .lean();
+
+  if (exactProduct) {
+    return [exactProduct];
+  }
+
+  // Check partial product name
+  const searchWords = searchText.split(" ").filter((word) => word.length > 2);
+
+  if (searchWords.length === 0) return [];
+
+  const productConditions = searchWords.map((word) => ({
+    name: {
+      $regex: word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    },
+  }));
+
+  return Product.find({
+    isActive: true,
+    stock: { $gt: 0 },
+    $and: productConditions,
+  })
+    .select(
+      "name brand category description price stock specifications images"
+    )
+    .sort({ isFeatured: -1, price: 1 })
+    .limit(10)
+    .lean();
+};
+
+// Format product data for AI and frontend
+const formatProducts = (products) => {
+  return products.map((product) => ({
+    id: product._id.toString(),
+    name: product.name,
+    brand: product.brand,
+    category: product.category,
+    description: product.description,
+    price: product.price,
+    stock: product.stock,
+    specifications:
+      product.specifications instanceof Map
+        ? Object.fromEntries(product.specifications)
+        : product.specifications || {},
+    images: product.images || [],
+  }));
+};
+
 export const getRelevantProducts = async (message) => {
   const budget = getBudget(message);
   const categories = getCategories(message);
 
-  // Never search the entire catalogue without a detected category.
+  console.log("PRODUCT SEARCH:", {
+    message,
+    budget,
+    categories,
+  });
+
+  // First search for a specific product name
+  const specificProducts = await getExactProduct(message);
+
+  if (specificProducts.length > 0) {
+    console.log("SPECIFIC PRODUCTS FOUND:", specificProducts.length);
+
+    return {
+      budget,
+      categories: specificProducts.map((product) => product.category),
+      products: formatProducts(specificProducts),
+    };
+  }
+
+  // If no specific product was found, search by category
   if (categories.length === 0) {
     return {
       budget,
@@ -127,7 +205,6 @@ export const getRelevantProducts = async (message) => {
     category: { $in: categories },
   };
 
-  // Apply the customer's maximum budget.
   if (budget !== null) {
     filter.price = { $lte: budget };
   }
@@ -137,25 +214,14 @@ export const getRelevantProducts = async (message) => {
       "name brand category description price stock specifications images"
     )
     .sort({ isFeatured: -1, price: 1 })
-    .limit(10)
+    .limit(20)
     .lean();
+
+  console.log("MATCHED PRODUCTS:", products.length);
 
   return {
     budget,
     categories,
-    products: products.map((product) => ({
-      id: product._id.toString(),
-      name: product.name,
-      brand: product.brand,
-      category: product.category,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      specifications:
-        product.specifications instanceof Map
-          ? Object.fromEntries(product.specifications)
-          : product.specifications || {},
-      images: product.images || [],
-    })),
+    products: formatProducts(products),
   };
 };

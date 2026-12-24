@@ -3,9 +3,7 @@ import mongoose from "mongoose";
 
 import Chat from "../../models/Chat.js";
 import { askAI } from "../../services/aiservices.js";
-import {
-  getRelevantProducts,
-} from "../../services/productRecommendationService.js";
+import { getRelevantProducts } from "../../services/productRecommendationService.js";
 
 // CREATE NEW CHAT
 export const createChat = async (req, res) => {
@@ -98,7 +96,6 @@ export const sendMessage = async (req, res) => {
     const { chatId } = req.params;
     const { message } = req.body;
 
-    // Validate chat ID
     if (!mongoose.Types.ObjectId.isValid(chatId)) {
       return res.status(400).json({
         success: false,
@@ -106,12 +103,7 @@ export const sendMessage = async (req, res) => {
       });
     }
 
-    // Validate message
-    if (
-      !message ||
-      typeof message !== "string" ||
-      !message.trim()
-    ) {
+    if (!message || typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Message is required",
@@ -127,7 +119,6 @@ export const sendMessage = async (req, res) => {
       });
     }
 
-    // Find chat belonging to logged-in user
     const chat = await Chat.findOne({
       _id: chatId,
       user: req.user.userId,
@@ -140,37 +131,26 @@ export const sendMessage = async (req, res) => {
       });
     }
 
-    // Get previous conversation messages
-    const previousMessages = chat.messages
-      .slice(-10)
-      .map((item) => ({
-        role: item.role,
-        content: item.content,
-      }));
+    // Get previous conversation history for AI
+    const previousMessages = chat.messages.slice(-10).map((item) => ({
+      role: item.role,
+      content: item.content,
+    }));
 
-    // Combine previous user messages with the current message.
-    // This preserves previous product category and budget requirements.
-    const conversationContext = [
-      ...previousMessages
-        .filter((item) => item.role === "user")
-        .map((item) => item.content),
-      userMessage,
-    ].join(" ");
-
-    // Find matching products from MongoDB
-    const recommendation = await getRelevantProducts(
-      conversationContext
-    );
+    // Search products using only the latest user message
+    const recommendation = await getRelevantProducts(userMessage);
 
     const matchedProducts = recommendation.products || [];
 
     console.log("AI PRODUCT SEARCH:", {
+      searchMessage: userMessage,
       categories: recommendation.categories,
       budget: recommendation.budget,
       matchedProducts: matchedProducts.length,
+      matchedProductNames: matchedProducts.map((product) => product.name),
     });
 
-    // Generate AI response using only matched catalogue products
+    // Generate AI response using conversation history
     const reply = await askAI(
       userMessage,
       matchedProducts,
@@ -184,10 +164,11 @@ export const sendMessage = async (req, res) => {
       createdAt: new Date(),
     });
 
-    // Save AI response
+    // Save assistant response and recommended products
     chat.messages.push({
       role: "assistant",
       content: reply,
+      products: matchedProducts,
       createdAt: new Date(),
     });
 
@@ -211,10 +192,7 @@ export const sendMessage = async (req, res) => {
   } catch (error) {
     console.error("AI CHAT ERROR:", error.message);
 
-    console.error(
-      "AI PROVIDER ERROR:",
-      error.response?.data || error.stack
-    );
+    console.error("AI PROVIDER ERROR:", error.response?.data || error.stack);
 
     return res.status(500).json({
       success: false,
