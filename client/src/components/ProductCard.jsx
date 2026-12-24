@@ -1,8 +1,15 @@
 
-import { Link } from "react-router-dom";
-import { ShoppingCart, Eye } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ShoppingCart, Eye, Heart } from "lucide-react";
+
+import { addToWishlist } from "../services/wishlistService";
 
 function ProductCard({ product, onAddToCart }) {
+  const navigate = useNavigate();
+
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+
   const {
     _id,
     name,
@@ -20,37 +27,79 @@ function ProductCard({ product, onAddToCart }) {
     maximumFractionDigits: 0,
   }).format(price);
 
+  // Add Product to Wishlist
+  const handleAddToWishlist = async () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      setWishlistLoading(true);
+
+      const response = await addToWishlist(_id);
+
+      alert(response.message || "Product added to wishlist");
+    } catch (error) {
+      alert(
+        error.response?.data?.message || "Failed to add product to wishlist"
+      );
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
   return (
     <div className="group overflow-hidden rounded-xl border border-[#263244] bg-[#111827] transition-all duration-300 hover:border-blue-500/60 hover:-translate-y-1">
 
       {/* Product Image */}
-      <Link
-        to={`/product/${_id}`}
-        className="relative block h-56 overflow-hidden bg-[#080B12]"
-      >
-        <img
-          src={image}
-          alt={name}
-          className="h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-110"
-          loading="lazy"
-        />
+      <div className="relative">
 
-        {/* Stock Status */}
-        <span
-          className={`absolute left-3 top-3 rounded-md px-3 py-1 text-xs font-semibold ${
-            isOutOfStock
-              ? "bg-red-500/10 text-red-400 border border-red-500/20"
-              : "bg-green-500/10 text-green-400 border border-green-500/20"
-          }`}
+        <Link
+          to={`/product/${_id}`}
+          className="relative block h-56 overflow-hidden bg-[#080B12]"
         >
-          {isOutOfStock ? "Out of Stock" : "In Stock"}
-        </span>
+          <img
+            src={image}
+            alt={name}
+            className="h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-110"
+            loading="lazy"
+          />
 
-        {/* View Product */}
-        <div className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-blue-500 text-white opacity-0 transition-all duration-300 group-hover:opacity-100">
-          <Eye size={18} />
-        </div>
-      </Link>
+          {/* Stock Status */}
+          <span
+            className={`absolute left-3 top-3 rounded-md px-3 py-1 text-xs font-semibold ${
+              isOutOfStock
+                ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                : "bg-green-500/10 text-green-400 border border-green-500/20"
+            }`}
+          >
+            {isOutOfStock ? "Out of Stock" : "In Stock"}
+          </span>
+
+          {/* View Product */}
+          <div className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-blue-500 text-white opacity-0 transition-all duration-300 group-hover:opacity-100">
+            <Eye size={18} />
+          </div>
+        </Link>
+
+        {/* Wishlist Button */}
+        <button
+          type="button"
+          onClick={handleAddToWishlist}
+          disabled={wishlistLoading}
+          title="Add to Wishlist"
+          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-gray-700 bg-[#111827]/90 text-gray-300 transition-all duration-300 hover:border-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50"
+        >
+          <Heart
+            size={19}
+            className={wishlistLoading ? "animate-pulse" : ""}
+          />
+        </button>
+
+      </div>
 
       {/* Product Information */}
       <div className="p-4">

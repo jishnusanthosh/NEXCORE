@@ -145,14 +145,16 @@ const Navbar = () => {
           {/* Right Action Icons */}
           <div className="flex items-center gap-3">
 
-            {/* Wishlist */}
-            <Link
-              to="/wishlist"
-              className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
-              title="Wishlist"
-            >
-              <Heart className="w-5 h-5" />
-            </Link>
+            {/* Wishlist - Logged-in Users Only */}
+            {user && (
+              <Link
+                to="/wishlist"
+                className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
+                title="Wishlist"
+              >
+                <Heart className="w-5 h-5" />
+              </Link>
+            )}
 
             {/* Shopping Cart */}
             <Link

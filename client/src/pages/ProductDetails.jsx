@@ -1,13 +1,24 @@
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Package, ShoppingCart } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Package,
+  ShoppingCart,
+  Heart,
+} from "lucide-react";
+
 import { addToCart } from "../services/cartService";
+import {
+  addToWishlist,
+  getWishlist,
+} from "../services/wishlistService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 function ProductDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
   const [selectedImage, setSelectedImage] = useState("");
@@ -15,8 +26,12 @@ function ProductDetails() {
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
 
+  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+
   const serverURL = API_URL.replace(/\/api\/v1\/?$/, "");
 
+  // Fetch Product
   useEffect(() => {
     const fetchProduct = async () => {
       try {
@@ -32,6 +47,19 @@ function ProductDetails() {
 
         setProduct(data.product);
         setSelectedImage(data.product.images?.[0] || "");
+
+        // Check if product is already in Wishlist
+        if (localStorage.getItem("token")) {
+          const wishlistData = await getWishlist();
+
+          const exists = wishlistData.wishlist.some(
+            (item) => item._id === data.product._id
+          );
+
+          setIsWishlisted(exists);
+        } else {
+          setIsWishlisted(false);
+        }
       } catch (error) {
         setError(error.message);
       } finally {
@@ -42,16 +70,19 @@ function ProductDetails() {
     fetchProduct();
   }, [id]);
 
+  // Image URL
   const getImageURL = (image) => {
     if (!image) return "";
 
-    return image.startsWith("http") ? image : `${serverURL}${image}`;
+    return image.startsWith("http")
+      ? image
+      : `${serverURL}${image}`;
   };
 
   // Add to Cart
   const handleAddToCart = async () => {
     if (!localStorage.getItem("token")) {
-      alert("Please login to add products to cart");
+      navigate("/login");
       return;
     }
 
@@ -68,20 +99,52 @@ function ProductDetails() {
     }
   };
 
+  // Add to Wishlist
+  const handleAddToWishlist = async () => {
+    if (!localStorage.getItem("token")) {
+      navigate("/login");
+      return;
+    }
+
+    if (isWishlisted || wishlistLoading) return;
+
+    try {
+      setWishlistLoading(true);
+
+      await addToWishlist(product._id);
+
+      setIsWishlisted(true);
+    } catch (error) {
+      console.error(
+        "Failed to add product to Wishlist:",
+        error.response?.data?.message || error.message
+      );
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  // Loading State
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-950 flex items-center justify-center text-gray-400">
+      <div className="flex min-h-screen items-center justify-center bg-dark-950 text-gray-400">
         Loading product...
       </div>
     );
   }
 
+  // Error State
   if (error || !product) {
     return (
-      <div className="min-h-screen bg-dark-950 flex flex-col items-center justify-center gap-4 text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-dark-950 text-white">
         <Package size={40} className="text-gray-500" />
+
         <p>{error || "Product not found"}</p>
-        <Link to="/catalogue" className="text-blue-500 hover:text-blue-400">
+
+        <Link
+          to="/catalogue"
+          className="text-blue-500 hover:text-blue-400"
+        >
           Back to Catalogue
         </Link>
       </div>
@@ -91,6 +154,8 @@ function ProductDetails() {
   return (
     <main className="min-h-screen bg-dark-950 px-4 py-10 text-forge-text">
       <div className="mx-auto max-w-7xl">
+
+        {/* Back to Catalogue */}
         <Link
           to="/catalogue"
           className="mb-8 inline-flex items-center gap-2 text-sm text-gray-400 hover:text-blue-400"
@@ -100,6 +165,8 @@ function ProductDetails() {
         </Link>
 
         <div className="grid gap-10 lg:grid-cols-2">
+
+          {/* Product Images */}
           <div>
             <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-gray-800 bg-[#111827]">
               {selectedImage ? (
@@ -113,6 +180,7 @@ function ProductDetails() {
               )}
             </div>
 
+            {/* Image Thumbnails */}
             {product.images?.length > 1 && (
               <div className="mt-4 grid grid-cols-5 gap-3">
                 {product.images.map((image, index) => (
@@ -137,7 +205,10 @@ function ProductDetails() {
             )}
           </div>
 
+          {/* Product Information */}
           <div className="space-y-6">
+
+            {/* Product Name */}
             <div>
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-500">
                 {product.brand}
@@ -152,6 +223,7 @@ function ProductDetails() {
               </p>
             </div>
 
+            {/* Price and Stock */}
             <div className="border-y border-gray-800 py-5">
               <p className="text-3xl font-bold text-blue-400">
                 ₹{Number(product.price).toLocaleString("en-IN")}
@@ -159,7 +231,9 @@ function ProductDetails() {
 
               <p
                 className={`mt-3 text-sm ${
-                  product.stock > 0 ? "text-green-400" : "text-red-400"
+                  product.stock > 0
+                    ? "text-green-400"
+                    : "text-red-400"
                 }`}
               >
                 {product.stock > 0
@@ -168,6 +242,7 @@ function ProductDetails() {
               </p>
             </div>
 
+            {/* Description */}
             <div>
               <h2 className="mb-3 text-lg font-semibold text-white">
                 Description
@@ -178,6 +253,7 @@ function ProductDetails() {
               </p>
             </div>
 
+            {/* Specifications */}
             {product.specifications &&
               Object.entries(product.specifications).length > 0 && (
                 <div>
@@ -192,7 +268,10 @@ function ProductDetails() {
                           key={key}
                           className="flex justify-between gap-4 px-4 py-3 text-sm"
                         >
-                          <span className="text-gray-400">{key}</span>
+                          <span className="text-gray-400">
+                            {key}
+                          </span>
+
                           <span className="text-right text-gray-200">
                             {String(value)}
                           </span>
@@ -203,19 +282,48 @@ function ProductDetails() {
                 </div>
               )}
 
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={product.stock <= 0 || adding}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <ShoppingCart size={19} />
-              {adding
-                ? "Adding..."
-                : product.stock > 0
-                  ? "Add to Cart"
-                  : "Out of Stock"}
-            </button>
+            {/* Action Buttons */}
+            <div className="flex gap-3">
+
+              {/* Add to Cart */}
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={product.stock <= 0 || adding}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ShoppingCart size={19} />
+
+                {adding
+                  ? "Adding..."
+                  : product.stock > 0
+                    ? "Add to Cart"
+                    : "Out of Stock"}
+              </button>
+
+              {/* Wishlist Heart */}
+              <button
+                type="button"
+                onClick={handleAddToWishlist}
+                disabled={wishlistLoading || isWishlisted}
+                title={
+                  isWishlisted
+                    ? "Added to Wishlist"
+                    : "Add to Wishlist"
+                }
+                className="flex items-center justify-center rounded-lg border border-gray-700 bg-[#111827] px-5 transition hover:border-red-500 disabled:cursor-default"
+              >
+                <Heart
+                  size={22}
+                  className={`transition-all duration-200 ${
+                    isWishlisted
+                      ? "fill-red-500 text-red-500"
+                      : "text-gray-300 hover:fill-red-500 hover:text-red-500"
+                  }`}
+                />
+              </button>
+
+            </div>
           </div>
         </div>
       </div>

@@ -1,13 +1,16 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Package,
   ArrowUpRight,
   Search,
   SlidersHorizontal,
   X,
+  Heart,
 } from "lucide-react";
+
+import { addToWishlist } from "../services/wishlistService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const PRODUCTS_PER_PAGE = 12;
@@ -34,6 +37,8 @@ const categories = [
 ];
 
 const Catalogue = () => {
+  const navigate = useNavigate();
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,6 +48,8 @@ const Catalogue = () => {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  const [wishlistLoading, setWishlistLoading] = useState("");
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -156,6 +163,31 @@ const Catalogue = () => {
     setMinPrice("");
     setMaxPrice("");
     setSearchParams({});
+  };
+
+  // Add Product to Wishlist
+  const handleAddToWishlist = async (productId) => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      setWishlistLoading(productId);
+
+      const response = await addToWishlist(productId);
+
+      alert(response.message || "Product added to wishlist");
+    } catch (error) {
+      alert(
+        error.response?.data?.message ||
+          "Failed to add product to wishlist"
+      );
+    } finally {
+      setWishlistLoading("");
+    }
   };
 
   return (
@@ -339,30 +371,55 @@ const Catalogue = () => {
           <>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {currentProducts.map((product) => (
-                <Link
+                <div
                   key={product._id}
-                  to={`/product/${product._id}`}
                   className="group overflow-hidden rounded-2xl border border-[#263244] bg-[#111827] transition hover:-translate-y-1 hover:border-blue-500/70"
                 >
                   {/* Product Image */}
-                  <div className="flex h-56 items-center justify-center overflow-hidden bg-[#0D1420]">
-                    {product.images?.[0] ? (
-                      <img
-                        src={getImageURL(product.images[0])}
-                        alt={product.name}
-                        loading="lazy"
-                        className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+                  <div className="relative flex h-56 items-center justify-center overflow-hidden bg-[#0D1420]">
+                    <Link
+                      to={`/product/${product._id}`}
+                      className="flex h-full w-full items-center justify-center"
+                    >
+                      {product.images?.[0] ? (
+                        <img
+                          src={getImageURL(product.images[0])}
+                          alt={product.name}
+                          loading="lazy"
+                          className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <Package
+                          size={48}
+                          className="text-gray-600"
+                        />
+                      )}
+                    </Link>
+
+                    {/* Wishlist Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleAddToWishlist(product._id)}
+                      disabled={wishlistLoading === product._id}
+                      title="Add to Wishlist"
+                      className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-gray-700 bg-[#111827]/90 text-gray-300 shadow-lg transition hover:border-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50"
+                    >
+                      <Heart
+                        size={19}
+                        className={
+                          wishlistLoading === product._id
+                            ? "animate-pulse"
+                            : ""
+                        }
                       />
-                    ) : (
-                      <Package
-                        size={48}
-                        className="text-gray-600"
-                      />
-                    )}
+                    </button>
                   </div>
 
                   {/* Product Information */}
-                  <div className="p-5">
+                  <Link
+                    to={`/product/${product._id}`}
+                    className="block p-5"
+                  >
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-400">
                       {product.brand} · {product.category}
                     </p>
@@ -393,8 +450,8 @@ const Catalogue = () => {
                         ? `${product.stock} in stock`
                         : "Out of stock"}
                     </p>
-                  </div>
-                </Link>
+                  </Link>
+                </div>
               ))}
             </div>
 

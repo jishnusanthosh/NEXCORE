@@ -14,6 +14,8 @@ import cartRoutes from "./routes/cartRoutes.js";
 import addressRoutes from "./routes/addressRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
+import wishlistRoutes from "./routes/wishlistRoutes.js";
+
 
 dotenv.config();
 
@@ -39,6 +41,8 @@ app.use("/api/v1/addresses", addressRoutes);
 app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/ai", chatRoutes);
 app.use("/api/v1/profile", profileRoutes);
+app.use("/api/v1/wishlist", wishlistRoutes);
+
 
 // Static uploads
 app.use("/uploads", express.static("uploads"));

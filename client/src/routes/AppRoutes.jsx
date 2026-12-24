@@ -17,6 +17,9 @@ import Cart from "../pages/Cart";
 import Checkout from "../pages/Checkout";
 import OrderHistory from "../pages/OrderHistory";
 import Profile from "../pages/Profile";
+import Wishlist from "../pages/Wishlist";
+
+
 
 import AdminLogin from "../pages/admin/AdminLogin";
 import AdminDashboard from "../pages/admin/AdminDashboard";
@@ -39,6 +42,7 @@ function AppRoutes() {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/orders" element={<OrderHistory />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/wishlist" element={<Wishlist />} />
         </Route>
       </Route>
 
