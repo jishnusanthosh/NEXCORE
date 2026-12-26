@@ -1,0 +1,245 @@
+
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  RefreshCw,
+  RotateCcw,
+  CheckCircle,
+  XCircle,
+  Package,
+} from "lucide-react";
+
+const API_URL = import.meta.env.VITE_API_URL;
+
+function AdminReturns() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
+
+  const fetchReturns = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+
+      const response = await axios.get(`${API_URL}/admin/returns`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setOrders(response.data.orders || []);
+    } catch (error) {
+      console.error("Failed to fetch return requests:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReturns();
+  }, []);
+
+  const handleReturnAction = async (orderId, action) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} this return request?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setProcessingId(orderId);
+
+      const token = localStorage.getItem("adminToken");
+
+      const response = await axios.put(
+        `${API_URL}/admin/returns/${orderId}/${action}`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.filter((order) => order._id !== orderId)
+      );
+
+      alert(response.data.message);
+    } catch (error) {
+      console.error("Return action failed:", error);
+
+      alert(
+        error.response?.data?.message ||
+          "Failed to update return request."
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#080B12] p-6 text-white">
+      <div className="mx-auto max-w-7xl space-y-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Return Management</h1>
+            <p className="mt-2 text-sm text-gray-400">
+              Review and manage customer return requests.
+            </p>
+          </div>
+
+          <button
+            onClick={fetchReturns}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 hover:bg-blue-700"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Summary */}
+        <div className="rounded-xl border border-gray-800 bg-[#111827] p-5">
+          <div className="flex items-center gap-4">
+            <div className="rounded-lg bg-orange-500/10 p-3 text-orange-400">
+              <RotateCcw size={25} />
+            </div>
+
+            <div>
+              <p className="text-sm text-gray-400">
+                Pending Return Requests
+              </p>
+              <h2 className="text-2xl font-bold">{orders.length}</h2>
+            </div>
+          </div>
+        </div>
+
+        {/* Return Requests */}
+        {loading ? (
+          <div className="py-20 text-center text-gray-400">
+            Loading return requests...
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-xl border border-gray-800 bg-[#111827] py-20 text-center">
+            <Package
+              size={45}
+              className="mx-auto mb-4 text-gray-500"
+            />
+
+            <h2 className="text-xl font-semibold">
+              No Pending Return Requests
+            </h2>
+
+            <p className="mt-2 text-sm text-gray-400">
+              Customer return requests will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {orders.map((order) => (
+              <div
+                key={order._id}
+                className="rounded-xl border border-gray-800 bg-[#111827] p-5"
+              >
+                {/* Order and Customer */}
+                <div className="flex flex-wrap justify-between gap-5 border-b border-gray-800 pb-5">
+                  <div>
+                    <p className="text-sm text-gray-400">Order ID</p>
+                    <p className="font-semibold">
+                      #{order._id.slice(-8).toUpperCase()}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-400">Customer</p>
+                    <p className="font-semibold">
+                      {order.user?.name || "Unknown"}
+                    </p>
+                    <p className="text-sm text-gray-400">
+                      {order.user?.email || "No email"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-400">Order Date</p>
+                    <p>
+                      {new Date(order.createdAt).toLocaleDateString("en-IN")}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-400">Order Amount</p>
+                    <p className="font-bold text-green-400">
+                      ₹{order.totalAmount?.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-400">Return Status</p>
+                    <p className="font-semibold text-orange-400">
+                      {order.returnStatus}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Return Reason */}
+                <div className="py-5">
+                  <p className="mb-2 text-sm font-semibold text-gray-300">
+                    Customer Return Reason
+                  </p>
+
+                  <div className="rounded-lg border border-gray-800 bg-[#080B12] p-4 text-sm text-gray-300">
+                    {order.returnReason || "No reason provided"}
+                  </div>
+                </div>
+
+                {/* Products */}
+                <div className="space-y-3 border-b border-gray-800 pb-5">
+                  {order.items?.map((item, index) => (
+                    <div
+                      key={item.product || index}
+                      className="flex items-center justify-between gap-4 text-sm"
+                    >
+                      <span>{item.name}</span>
+
+                      <span className="text-gray-400">
+                        Qty: {item.quantity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Actions */}
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button
+                    onClick={() =>
+                      handleReturnAction(order._id, "approve")
+                    }
+                    disabled={processingId === order._id}
+                    className="flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2 text-sm font-medium hover:bg-green-700 disabled:opacity-50"
+                  >
+                    <CheckCircle size={16} />
+                    Approve Return
+                  </button>
+
+                  <button
+                    onClick={() =>
+                      handleReturnAction(order._id, "reject")
+                    }
+                    disabled={processingId === order._id}
+                    className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+                  >
+                    <XCircle size={16} />
+                    Reject Return
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default AdminReturns;

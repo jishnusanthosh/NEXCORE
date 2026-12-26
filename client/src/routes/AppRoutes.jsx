@@ -15,20 +15,24 @@ import ProductDetails from "../pages/ProductDetails";
 import Catalogue from "../pages/Catalogue";
 import Cart from "../pages/Cart";
 import Checkout from "../pages/Checkout";
-import OrderHistory from "../pages/OrderHistory";
 import Profile from "../pages/Profile";
 import Wishlist from "../pages/Wishlist";
-
-
+import Orders from "../pages/Orders";
+import NotFound from "../pages/NotFound";
 
 import AdminLogin from "../pages/admin/AdminLogin";
 import AdminDashboard from "../pages/admin/AdminDashboard";
 import AdminProducts from "../pages/admin/AdminProducts";
+import AdminOrders from "../pages/admin/AdminOrders";
+import AdminPayments from "../pages/admin/AdminPayments";
+import AdminCustomers from "../pages/admin/AdminCustomers";
+import AdminAnalytics from "../pages/admin/AdminAnalytics";
+import AdminReturns from "../pages/admin/AdminReturns";
 
 function AppRoutes() {
   return (
     <Routes>
-      {/* User Layout */}
+      {/* USER LAYOUT */}
       <Route element={<MainLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
@@ -40,22 +44,30 @@ function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
-          <Route path="/orders" element={<OrderHistory />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/orders" element={<Orders />} />
         </Route>
+
+        {/* 404 PAGE */}
+        <Route path="*" element={<NotFound />} />
       </Route>
 
-      {/* Admin Login */}
+      {/* ADMIN LOGIN */}
       <Route element={<MainLayout />}>
         <Route path="/admin/login" element={<AdminLogin />} />
       </Route>
 
-      {/* Admin Protected Routes */}
+      {/* ADMIN PROTECTED ROUTES */}
       <Route element={<AdminProtectedRoute />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/products" element={<AdminProducts />} />
+          <Route path="/admin/orders" element={<AdminOrders />} />
+          <Route path="/admin/payments" element={<AdminPayments />} />
+          <Route path="/admin/customers" element={<AdminCustomers />} />
+          <Route path="/admin/analytics" element={<AdminAnalytics />} />
+          <Route path="/admin/returns" element={<AdminReturns />} />
         </Route>
       </Route>
     </Routes>

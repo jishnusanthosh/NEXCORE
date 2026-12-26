@@ -86,7 +86,7 @@ export const createOrder = async (req, res) => {
       totalAmount,
       paymentMethod: "Stripe",
       paymentStatus: "Pending",
-      orderStatus: "Processing",
+     orderStatus: "Pending",
     });
 
     // Create Stripe Customer Using Saved Address
@@ -227,6 +227,73 @@ export const stripeWebhook = async (req, res) => {
     res.status(400).json({
       success: false,
       message: "Webhook signature verification failed",
+    });
+  }
+};
+
+
+
+export const requestReturn = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { returnReason } = req.body;
+
+    if (!returnReason || !returnReason.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a return reason",
+      });
+    }
+
+    const order = await Order.findOne({
+      _id: orderId,
+      user: req.user._id,
+    });
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    if (order.orderStatus !== "Delivered") {
+      return res.status(400).json({
+        success: false,
+        message: "Only delivered orders can be returned",
+      });
+    }
+
+    if (order.paymentStatus !== "Paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Only paid orders can be returned",
+      });
+    }
+
+    if (order.returnStatus !== "Not Requested") {
+      return res.status(400).json({
+        success: false,
+        message: "A return request already exists",
+      });
+    }
+
+    order.returnReason = returnReason.trim();
+    order.returnStatus = "Requested";
+
+    await order.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Return request submitted successfully",
+      order,
+    });
+  } catch (error) {
+    console.error("REQUEST RETURN ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to submit return request",
     });
   }
 };

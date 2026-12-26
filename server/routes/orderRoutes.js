@@ -5,6 +5,7 @@ import {
   createOrder,
   getMyOrders,
   stripeWebhook,
+   requestReturn,
 } from "../controllers/user/orderController.js";
 
 import protect from "../middleware/authMiddleware.js";
@@ -19,5 +20,6 @@ router.use(protect);
 
 router.post("/create", createOrder);
 router.get("/my-orders", getMyOrders);
+router.post("/:orderId/return", requestReturn);
 
 export default router;

@@ -7,6 +7,7 @@ import {
   CreditCard,
   Users,
   BarChart3,
+  RotateCcw,
   LogOut,
 } from "lucide-react";
 
@@ -40,6 +41,11 @@ const menuItems = [
     name: "Analytics",
     path: "/admin/analytics",
     icon: BarChart3,
+  },
+  {
+    name: "Returns",
+    path: "/admin/returns",
+    icon: RotateCcw,
   },
 ];
 
@@ -88,6 +94,7 @@ function AdminSidebar() {
         className="mt-6 flex w-full items-center gap-3 rounded-lg border border-red-500/20 px-4 py-3 text-red-400 transition-colors hover:bg-red-500 hover:text-white"
       >
         <LogOut size={19} />
+
         <span className="text-sm font-medium">
           Logout
         </span>
