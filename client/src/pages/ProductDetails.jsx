@@ -6,6 +6,7 @@ import {
   Package,
   ShoppingCart,
   Heart,
+  Tag,
 } from "lucide-react";
 
 import { addToCart } from "../services/cartService";
@@ -48,7 +49,6 @@ function ProductDetails() {
         setProduct(data.product);
         setSelectedImage(data.product.images?.[0] || "");
 
-        // Check if product is already in Wishlist
         if (localStorage.getItem("token")) {
           const wishlistData = await getWishlist();
 
@@ -168,7 +168,8 @@ function ProductDetails() {
 
           {/* Product Images */}
           <div>
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-gray-800 bg-[#111827]">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-gray-800 bg-[#111827]">
+
               {selectedImage ? (
                 <img
                   src={getImageURL(selectedImage)}
@@ -177,6 +178,13 @@ function ProductDetails() {
                 />
               ) : (
                 <Package size={60} className="text-gray-600" />
+              )}
+
+              {/* Discount Badge */}
+              {product.isDiscountActive && (
+                <div className="absolute left-4 top-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-lg">
+                  {product.discountPercentage}% OFF
+                </div>
               )}
             </div>
 
@@ -225,9 +233,43 @@ function ProductDetails() {
 
             {/* Price and Stock */}
             <div className="border-y border-gray-800 py-5">
-              <p className="text-3xl font-bold text-blue-400">
-                ₹{Number(product.price).toLocaleString("en-IN")}
-              </p>
+
+              {product.isDiscountActive ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-3xl font-bold text-green-400">
+                      ₹{Number(product.discountedPrice).toLocaleString("en-IN")}
+                    </p>
+
+                    <span className="rounded-md bg-red-500/10 px-3 py-1 text-sm font-bold text-red-400">
+                      {product.discountPercentage}% OFF
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-base text-gray-500 line-through">
+                    ₹{Number(product.price).toLocaleString("en-IN")}
+                  </p>
+
+                  {product.discountEvent && (
+                    <div className="mt-4 flex items-center gap-2 text-sm font-medium text-yellow-400">
+                      <Tag size={17} />
+                      {product.discountEvent}
+                    </div>
+                  )}
+
+                  <p className="mt-2 text-sm text-green-400">
+                    You save ₹
+                    {(
+                      Number(product.price) -
+                      Number(product.discountedPrice)
+                    ).toLocaleString("en-IN")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-3xl font-bold text-blue-400">
+                  ₹{Number(product.price).toLocaleString("en-IN")}
+                </p>
+              )}
 
               <p
                 className={`mt-3 text-sm ${

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const orderSchema = new mongoose.Schema(
@@ -21,10 +22,21 @@ const orderSchema = new mongoose.Schema(
           type: String,
           required: true,
         },
-        image: String,
+        image: {
+          type: String,
+          default: "",
+        },
         price: {
           type: Number,
           required: true,
+        },
+        originalPrice: {
+          type: Number,
+          required: 0,
+        },
+        discountPercentage: {
+          type: Number,
+          default: 0,
         },
         quantity: {
           type: Number,
@@ -90,7 +102,13 @@ const orderSchema = new mongoose.Schema(
     // Return Details
     returnStatus: {
       type: String,
-      enum: ["Not Requested", "Requested", "Approved", "Rejected", "Refunded"],
+      enum: [
+        "Not Requested",
+        "Requested",
+        "Approved",
+        "Rejected",
+        "Refunded",
+      ],
       default: "Not Requested",
     },
 
@@ -112,9 +130,11 @@ const orderSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  },
+  }
 );
 
-const Order = mongoose.models.Order || mongoose.model("Order", orderSchema);
+const Order =
+  mongoose.models.Order ||
+  mongoose.model("Order", orderSchema);
 
 export default Order;

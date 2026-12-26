@@ -39,6 +39,7 @@ export const addProduct = async (req, res) => {
       price,
       stock,
       specifications,
+      compatibility,
       isFeatured,
       isActive,
     } = req.body;
@@ -66,6 +67,23 @@ export const addProduct = async (req, res) => {
       });
     }
 
+    // Parse compatibility information
+    let compatibilityData = {};
+
+    if (compatibility) {
+      try {
+        compatibilityData =
+          typeof compatibility === "string"
+            ? JSON.parse(compatibility)
+            : compatibility;
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid product compatibility information",
+        });
+      }
+    }
+
     const images = req.files.map(
       (file) => `/uploads/products/${file.filename}`
     );
@@ -79,6 +97,7 @@ export const addProduct = async (req, res) => {
       images,
       stock: Number(stock),
       specifications,
+      compatibility: compatibilityData,
       isFeatured: isFeatured === "true",
       isActive: isActive === "true",
     });
@@ -95,6 +114,8 @@ export const addProduct = async (req, res) => {
         message: error.message,
       });
     }
+
+    console.error("ADD PRODUCT ERROR:", error);
 
     return res.status(500).json({
       success: false,
@@ -179,6 +200,21 @@ export const updateProduct = async (req, res) => {
       }
     }
 
+    // Update compatibility information
+    if (req.body.compatibility !== undefined) {
+      try {
+        updateData.compatibility =
+          typeof req.body.compatibility === "string"
+            ? JSON.parse(req.body.compatibility)
+            : req.body.compatibility;
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid product compatibility information",
+        });
+      }
+    }
+
     // Replace existing images only when new images are uploaded
     if (req.files && req.files.length > 0) {
       updateData.images = req.files.map(
@@ -235,6 +271,8 @@ export const updateProduct = async (req, res) => {
       });
     }
 
+    console.error("UPDATE PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to update product",
@@ -269,6 +307,8 @@ export const deleteProduct = async (req, res) => {
       message: "Product deleted successfully",
     });
   } catch (error) {
+    console.error("DELETE PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to delete product",

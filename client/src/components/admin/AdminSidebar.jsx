@@ -9,6 +9,7 @@ import {
   BarChart3,
   RotateCcw,
   LogOut,
+  Images,
 } from "lucide-react";
 
 const menuItems = [
@@ -21,6 +22,11 @@ const menuItems = [
     name: "Products",
     path: "/admin/products",
     icon: Package,
+  },
+  {
+    name: "Banners",
+    path: "/admin/banners",
+    icon: Images,
   },
   {
     name: "Orders",

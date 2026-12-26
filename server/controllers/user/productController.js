@@ -1,8 +1,55 @@
+
 import mongoose from "mongoose";
+
 import Product from "../../models/Products.js";
 
+// CHECK AND CALCULATE PRODUCT DISCOUNT
+const formatProduct = (product) => {
+  const productData = product.toObject();
+  const now = new Date();
+
+  const banner = productData.discountBanner;
+
+  let endDate = productData.discountEndDate
+    ? new Date(productData.discountEndDate)
+    : null;
+
+  // Include the complete promotion end date
+  if (endDate) {
+    endDate.setHours(23, 59, 59, 999);
+  }
+
+  const isDiscountActive =
+    banner &&
+    banner.isActive &&
+    banner.promotionType !== "none" &&
+    productData.discountPercentage > 0 &&
+    productData.discountStartDate &&
+    endDate &&
+    now >= new Date(productData.discountStartDate) &&
+    now <= endDate;
+
+  const discountPercentage = isDiscountActive
+    ? productData.discountPercentage
+    : 0;
+
+  const discountedPrice = isDiscountActive
+    ? Math.round(
+        productData.price -
+          (productData.price * discountPercentage) / 100
+      )
+    : productData.price;
+
+  return {
+    ...productData,
+    isDiscountActive: Boolean(isDiscountActive),
+    discountPercentage,
+    discountedPrice,
+  };
+};
+
 // GET /api/v1/products
-// Get all active products
+// GET ALL ACTIVE PRODUCTS
 export const getProducts = async (req, res) => {
   try {
     const { category } = req.query;
@@ -15,16 +62,22 @@ export const getProducts = async (req, res) => {
       filter.category = category;
     }
 
-    const products = await Product.find(filter).sort({
-      createdAt: -1,
-    });
+    const products = await Product.find(filter)
+      .populate("discountBanner", "isActive promotionType")
+      .sort({
+        createdAt: -1,
+      });
+
+    const formattedProducts = products.map(formatProduct);
 
     return res.status(200).json({
       success: true,
-      count: products.length,
-      products,
+      count: formattedProducts.length,
+      products: formattedProducts,
     });
   } catch (error) {
+    console.error("GET PRODUCTS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch products",
@@ -33,22 +86,28 @@ export const getProducts = async (req, res) => {
 };
 
 // GET /api/v1/products/featured
-// Get featured products for the Home page
+// GET FEATURED PRODUCTS
 export const getFeaturedProducts = async (req, res) => {
   try {
     const products = await Product.find({
       isActive: true,
       isFeatured: true,
-    }).sort({
-      createdAt: -1,
-    });
+    })
+      .populate("discountBanner", "isActive promotionType")
+      .sort({
+        createdAt: -1,
+      });
+
+    const formattedProducts = products.map(formatProduct);
 
     return res.status(200).json({
       success: true,
-      count: products.length,
-      products,
+      count: formattedProducts.length,
+      products: formattedProducts,
     });
   } catch (error) {
+    console.error("GET FEATURED PRODUCTS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch featured products",
@@ -57,7 +116,7 @@ export const getFeaturedProducts = async (req, res) => {
 };
 
 // GET /api/v1/products/:id
-// Get a single product by ID
+// GET SINGLE PRODUCT
 export const getProductById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -72,7 +131,7 @@ export const getProductById = async (req, res) => {
     const product = await Product.findOne({
       _id: id,
       isActive: true,
-    });
+    }).populate("discountBanner", "isActive promotionType");
 
     if (!product) {
       return res.status(404).json({
@@ -83,9 +142,11 @@ export const getProductById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      product,
+      product: formatProduct(product),
     });
   } catch (error) {
+    console.error("GET PRODUCT BY ID ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch product",

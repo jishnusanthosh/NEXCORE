@@ -2,6 +2,7 @@
 import express from "express";
 import adminAuthMiddleware from "../middleware/adminAuthMiddleware.js";
 import upload from "../middleware/uploadMiddleware.js";
+import bannerUpload from "../middleware/bannerUploadMiddleware.js";
 
 import {
   getAllProducts,
@@ -14,22 +15,22 @@ import {
   getAllOrders,
   getOrderById,
   updateOrderStatus,
+  getAllReturnRequests,
+  approveReturnRequest,
+  rejectReturnRequest,
 } from "../controllers/admin/adminOrderController.js";
 
 import {
   getAllCustomers,
 } from "../controllers/admin/adminCustomerController.js";
 
-
 import {
-  getAllReturnRequests,
-  approveReturnRequest,
-  rejectReturnRequest,
-} from "../controllers/admin/adminOrderController.js";
-
-
-
-
+  getAllBanners,
+  createBanner,
+  updateBanner,
+  updateBannerStatus,
+  deleteBanner,
+} from "../controllers/admin/adminBannerController.js";
 
 const router = express.Router();
 
@@ -49,13 +50,16 @@ router.put("/orders/:orderId/status", updateOrderStatus);
 // CUSTOMER MANAGEMENT
 router.get("/users", getAllCustomers);
 
-
-
 // RETURN MANAGEMENT
 router.get("/returns", getAllReturnRequests);
-
 router.put("/returns/:orderId/approve", approveReturnRequest);
-
 router.put("/returns/:orderId/reject", rejectReturnRequest);
+
+// BANNER MANAGEMENT
+router.get("/banners", getAllBanners);
+router.post("/banners", bannerUpload.single("image"), createBanner);
+router.put("/banners/:id", bannerUpload.single("image"), updateBanner);
+router.patch("/banners/:id/status", updateBannerStatus);
+router.delete("/banners/:id", deleteBanner);
 
 export default router;

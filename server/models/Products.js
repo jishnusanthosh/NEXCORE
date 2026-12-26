@@ -33,7 +33,7 @@ const productSchema = new mongoose.Schema(
         "Controller",
         "Speaker",
         "Streaming Gear",
-         "Gaming Laptop",
+        "Gaming Laptop",
       ],
     },
     description: {
@@ -46,11 +46,94 @@ const productSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+
+    // Discount information
+    discountPercentage: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    discountStartDate: {
+      type: Date,
+      default: null,
+    },
+    discountEndDate: {
+      type: Date,
+      default: null,
+    },
+    discountEvent: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    discountBanner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Banner",
+      default: null,
+    },
+
+    // Product compatibility information
+    compatibility: {
+      socket: {
+        type: String,
+        default: "",
+        trim: true,
+      },
+      supportedSockets: {
+        type: [String],
+        default: [],
+      },
+      ramType: {
+        type: String,
+        default: "",
+        trim: true,
+      },
+      supportedRamTypes: {
+        type: [String],
+        default: [],
+      },
+      formFactor: {
+        type: String,
+        default: "",
+        trim: true,
+      },
+      supportedFormFactors: {
+        type: [String],
+        default: [],
+      },
+      gpuLength: {
+        type: Number,
+        default: 0,
+      },
+      maxGpuLength: {
+        type: Number,
+        default: 0,
+      },
+      wattage: {
+        type: Number,
+        default: 0,
+      },
+      requiredWattage: {
+        type: Number,
+        default: 0,
+      },
+      coolerHeight: {
+        type: Number,
+        default: 0,
+      },
+      maxCoolerHeight: {
+        type: Number,
+        default: 0,
+      },
+    },
+
     images: {
       type: [String],
       required: true,
       validate: {
-        validator: (images) => images.length >= 1 && images.length <= 5,
+        validator: (images) =>
+          images.length >= 1 && images.length <= 5,
         message: "A product must have between 1 and 5 images",
       },
     },
@@ -80,8 +163,7 @@ const productSchema = new mongoose.Schema(
 );
 
 const Product =
-  mongoose.models.Product || mongoose.model("Product", productSchema);
+  mongoose.models.Product ||
+  mongoose.model("Product", productSchema);
 
 export default Product;
-
-

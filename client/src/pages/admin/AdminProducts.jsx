@@ -32,6 +32,21 @@ const categories = [
   "Gaming Laptop",
 ];
 
+const initialCompatibility = {
+  socket: "",
+  supportedSockets: "",
+  ramType: "",
+  supportedRamTypes: "",
+  formFactor: "",
+  supportedFormFactors: "",
+  gpuLength: "",
+  maxGpuLength: "",
+  wattage: "",
+  requiredWattage: "",
+  coolerHeight: "",
+  maxCoolerHeight: "",
+};
+
 const initialForm = {
   name: "",
   brand: "",
@@ -42,6 +57,7 @@ const initialForm = {
   stock: "",
   isFeatured: false,
   isActive: true,
+  compatibility: { ...initialCompatibility },
 };
 
 function AdminProducts() {
@@ -91,9 +107,13 @@ function AdminProducts() {
     }
   }, [adminToken]);
 
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
+useEffect(() => {
+  const loadProducts = async () => {
+    await fetchProducts();
+  };
+
+  loadProducts();
+}, [fetchProducts]);
 
   // FORM INPUT CHANGE
   const handleChange = (e) => {
@@ -105,9 +125,27 @@ function AdminProducts() {
     }));
   };
 
+  // COMPATIBILITY INPUT CHANGE
+  const handleCompatibilityChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      compatibility: {
+        ...prev.compatibility,
+        [name]: value,
+      },
+    }));
+  };
+
   // OPEN ADD FORM
   const handleAddProduct = () => {
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      compatibility: { ...initialCompatibility },
+      images: [],
+    });
+
     setExistingImages([]);
     setEditingId(null);
     setMessage("");
@@ -116,6 +154,8 @@ function AdminProducts() {
 
   // OPEN EDIT FORM
   const handleEditProduct = (product) => {
+    const compatibility = product.compatibility || {};
+
     setForm({
       name: product.name || "",
       brand: product.brand || "",
@@ -126,6 +166,22 @@ function AdminProducts() {
       stock: product.stock ?? "",
       isFeatured: product.isFeatured ?? false,
       isActive: product.isActive ?? true,
+      compatibility: {
+        socket: compatibility.socket || "",
+        supportedSockets: (compatibility.supportedSockets || []).join(", "),
+        ramType: compatibility.ramType || "",
+        supportedRamTypes: (compatibility.supportedRamTypes || []).join(", "),
+        formFactor: compatibility.formFactor || "",
+        supportedFormFactors: (
+          compatibility.supportedFormFactors || []
+        ).join(", "),
+        gpuLength: compatibility.gpuLength || "",
+        maxGpuLength: compatibility.maxGpuLength || "",
+        wattage: compatibility.wattage || "",
+        requiredWattage: compatibility.requiredWattage || "",
+        coolerHeight: compatibility.coolerHeight || "",
+        maxCoolerHeight: compatibility.maxCoolerHeight || "",
+      },
     });
 
     setExistingImages(product.images || []);
@@ -137,9 +193,47 @@ function AdminProducts() {
   // CLOSE FORM
   const handleCloseForm = () => {
     setShowForm(false);
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      compatibility: { ...initialCompatibility },
+      images: [],
+    });
     setExistingImages([]);
     setEditingId(null);
+  };
+
+  // CONVERT COMPATIBILITY VALUES
+  const getCompatibilityData = () => {
+    const compatibility = { ...form.compatibility };
+
+    compatibility.supportedSockets = compatibility.supportedSockets
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    compatibility.supportedRamTypes = compatibility.supportedRamTypes
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    compatibility.supportedFormFactors =
+      compatibility.supportedFormFactors
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+    [
+      "gpuLength",
+      "maxGpuLength",
+      "wattage",
+      "requiredWattage",
+      "coolerHeight",
+      "maxCoolerHeight",
+    ].forEach((field) => {
+      compatibility[field] = Number(compatibility[field]) || 0;
+    });
+
+    return compatibility;
   };
 
   // ADD / UPDATE PRODUCT
@@ -165,6 +259,11 @@ function AdminProducts() {
       formData.append("stock", form.stock);
       formData.append("isFeatured", form.isFeatured);
       formData.append("isActive", form.isActive);
+
+      formData.append(
+        "compatibility",
+        JSON.stringify(getCompatibilityData())
+      );
 
       form.images.forEach((image) => {
         formData.append("images", image);
@@ -237,6 +336,161 @@ function AdminProducts() {
       setMessage("Product deleted successfully");
     } catch (error) {
       setMessage(error.message);
+    }
+  };
+
+  // REUSABLE COMPATIBILITY INPUT
+  const compatibilityInput = (
+    label,
+    name,
+    placeholder,
+    type = "text"
+  ) => (
+    <div>
+      <label className="mb-2 block text-sm text-gray-300">
+        {label}
+      </label>
+
+      <input
+        type={type}
+        name={name}
+        value={form.compatibility[name]}
+        onChange={handleCompatibilityChange}
+        min={type === "number" ? "0" : undefined}
+        className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
+        placeholder={placeholder}
+      />
+    </div>
+  );
+
+  // COMPATIBILITY FORM
+  const renderCompatibilityFields = () => {
+    switch (form.category) {
+      case "CPU":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "CPU Socket",
+              "socket",
+              "Example: AM5, AM4, LGA1700"
+            )}
+          </div>
+        );
+
+      case "Motherboard":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "CPU Socket",
+              "socket",
+              "Example: AM5, LGA1700"
+            )}
+
+            {compatibilityInput(
+              "Supported RAM Types",
+              "supportedRamTypes",
+              "Example: DDR4, DDR5"
+            )}
+
+            {compatibilityInput(
+              "Motherboard Form Factor",
+              "formFactor",
+              "Example: ATX, Micro-ATX, Mini-ITX"
+            )}
+          </div>
+        );
+
+      case "RAM":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "RAM Type",
+              "ramType",
+              "Example: DDR4 or DDR5"
+            )}
+          </div>
+        );
+
+      case "GPU":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "GPU Length (mm)",
+              "gpuLength",
+              "Example: 300",
+              "number"
+            )}
+
+            {compatibilityInput(
+              "Required PSU Wattage (W)",
+              "requiredWattage",
+              "Example: 650",
+              "number"
+            )}
+          </div>
+        );
+
+      case "Power Supply":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "PSU Wattage (W)",
+              "wattage",
+              "Example: 750",
+              "number"
+            )}
+          </div>
+        );
+
+      case "Cabinet":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "Supported Motherboard Form Factors",
+              "supportedFormFactors",
+              "Example: ATX, Micro-ATX, Mini-ITX"
+            )}
+
+            {compatibilityInput(
+              "Maximum GPU Length (mm)",
+              "maxGpuLength",
+              "Example: 350",
+              "number"
+            )}
+
+            {compatibilityInput(
+              "Maximum Cooler Height (mm)",
+              "maxCoolerHeight",
+              "Example: 165",
+              "number"
+            )}
+          </div>
+        );
+
+      case "Cooler":
+        return (
+          <div className="grid gap-5 md:grid-cols-2">
+            {compatibilityInput(
+              "Supported CPU Sockets",
+              "supportedSockets",
+              "Example: AM4, AM5, LGA1700"
+            )}
+
+            {compatibilityInput(
+              "Cooler Height (mm)",
+              "coolerHeight",
+              "Example: 155",
+              "number"
+            )}
+          </div>
+        );
+
+      default:
+        return (
+          <p className="text-sm text-gray-400">
+            No PC compatibility fields are required for this category.
+          </p>
+        );
     }
   };
 
@@ -409,6 +663,27 @@ function AdminProducts() {
                 className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                 placeholder="Enter product description"
               />
+            </div>
+
+            {/* PC COMPATIBILITY */}
+            <div className="rounded-xl border border-blue-500/30 bg-[#080B12] p-5 space-y-5">
+              <div>
+                <h3 className="font-semibold text-blue-400">
+                  PC Builder Compatibility
+                </h3>
+
+                <p className="mt-1 text-xs text-gray-400">
+                  Enter accurate hardware specifications for compatibility
+                  checking in the PC Builder.
+                </p>
+              </div>
+
+              {renderCompatibilityFields()}
+
+              <p className="text-xs text-gray-500">
+                For multiple supported values, separate them with commas.
+                Example: AM4, AM5.
+              </p>
             </div>
 
             {/* EXISTING IMAGES */}

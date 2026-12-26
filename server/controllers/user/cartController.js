@@ -2,23 +2,93 @@
 import Cart from "../../models/Cart.js";
 import Product from "../../models/Products.js";
 
+// Calculate the actual selling price
+const getProductPrice = (product) => {
+  const now = new Date();
+  const banner = product.discountBanner;
+
+  let isDiscountActive = false;
+
+  if (
+    banner &&
+    banner.isActive &&
+    banner.promotionType !== "none" &&
+    product.discountPercentage > 0 &&
+    product.discountStartDate &&
+    product.discountEndDate
+  ) {
+    const startDate = new Date(product.discountStartDate);
+    const endDate = new Date(product.discountEndDate);
+
+    // Include the complete ending date
+    endDate.setUTCHours(23, 59, 59, 999);
+
+    isDiscountActive = now >= startDate && now <= endDate;
+  }
+
+  const discountPercentage = isDiscountActive
+    ? product.discountPercentage
+    : 0;
+
+  const discountedPrice = isDiscountActive
+    ? Math.round(
+        product.price - (product.price * discountPercentage) / 100
+      )
+    : product.price;
+
+  return {
+    ...product.toObject(),
+    isDiscountActive,
+    discountPercentage,
+    discountedPrice,
+  };
+};
+
+// Get populated cart with discount information
+const getCartWithPrices = async (userId) => {
+  const cart = await Cart.findOne({
+    user: userId,
+  }).populate({
+    path: "items.product",
+    populate: {
+      path: "discountBanner",
+      select: "isActive promotionType",
+    },
+  });
+
+  if (!cart) {
+    return null;
+  }
+
+  const cartData = cart.toObject();
+
+  cartData.items = cartData.items.map((item) => ({
+    ...item,
+    product: item.product ? getProductPrice(item.product) : null,
+  }));
+
+  return cartData;
+};
+
 // Get Cart
 export const getCart = async (req, res) => {
   try {
     let cart = await Cart.findOne({
       user: req.user.userId,
-    }).populate("items.product");
+    });
 
     if (!cart) {
-      cart = await Cart.create({
+      await Cart.create({
         user: req.user.userId,
         items: [],
       });
     }
 
+    const updatedCart = await getCartWithPrices(req.user.userId);
+
     res.status(200).json({
       success: true,
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     res.status(500).json({
@@ -37,6 +107,7 @@ export const addToCart = async (req, res) => {
 
     if (!product || !product.isActive) {
       return res.status(404).json({
+        success: false,
         message: "Product not found",
       });
     }
@@ -67,10 +138,12 @@ export const addToCart = async (req, res) => {
 
     await cart.save();
 
+    const updatedCart = await getCartWithPrices(req.user.userId);
+
     res.status(200).json({
       success: true,
       message: "Product added to cart",
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     res.status(500).json({
@@ -92,6 +165,7 @@ export const updateCart = async (req, res) => {
 
     if (!cart) {
       return res.status(404).json({
+        success: false,
         message: "Cart not found",
       });
     }
@@ -102,6 +176,7 @@ export const updateCart = async (req, res) => {
 
     if (!item) {
       return res.status(404).json({
+        success: false,
         message: "Product not found in cart",
       });
     }
@@ -110,10 +185,12 @@ export const updateCart = async (req, res) => {
 
     await cart.save();
 
+    const updatedCart = await getCartWithPrices(req.user.userId);
+
     res.status(200).json({
       success: true,
       message: "Cart updated",
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     res.status(500).json({
@@ -134,6 +211,7 @@ export const removeFromCart = async (req, res) => {
 
     if (!cart) {
       return res.status(404).json({
+        success: false,
         message: "Cart not found",
       });
     }
@@ -144,10 +222,12 @@ export const removeFromCart = async (req, res) => {
 
     await cart.save();
 
+    const updatedCart = await getCartWithPrices(req.user.userId);
+
     res.status(200).json({
       success: true,
       message: "Product removed from cart",
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     res.status(500).json({
@@ -166,6 +246,7 @@ export const clearCart = async (req, res) => {
 
     if (!cart) {
       return res.status(404).json({
+        success: false,
         message: "Cart not found",
       });
     }
@@ -174,10 +255,12 @@ export const clearCart = async (req, res) => {
 
     await cart.save();
 
+    const updatedCart = await getCartWithPrices(req.user.userId);
+
     res.status(200).json({
       success: true,
       message: "Cart cleared",
-      cart,
+      cart: updatedCart,
     });
   } catch (error) {
     res.status(500).json({

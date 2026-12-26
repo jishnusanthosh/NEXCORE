@@ -15,25 +15,25 @@ function AdminAnalytics() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchAnalytics = async () => {
-    try {
-      const token = localStorage.getItem("adminToken");
-
-      const response = await axios.get(`${API_URL}/admin/orders`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      setOrders(response.data.orders || []);
-    } catch (error) {
-      console.error("Failed to fetch analytics:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        const token = localStorage.getItem("adminToken");
+
+        const response = await axios.get(`${API_URL}/admin/orders`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        setOrders(response.data.orders || []);
+      } catch (error) {
+        console.error("Failed to fetch analytics:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchAnalytics();
   }, []);
 
@@ -46,7 +46,7 @@ function AdminAnalytics() {
   );
 
   const totalRevenue = paidOrders.reduce(
-    (total, order) => total + order.totalAmount,
+    (total, order) => total + Number(order.totalAmount || 0),
     0
   );
 
@@ -76,7 +76,9 @@ function AdminAnalytics() {
             <div className="rounded-xl border border-gray-800 bg-[#111827] p-5">
               <ShoppingBag className="mb-3 text-blue-400" size={25} />
               <p className="text-sm text-gray-400">Total Orders</p>
-              <h2 className="mt-1 text-2xl font-bold">{orders.length}</h2>
+              <h2 className="mt-1 text-2xl font-bold">
+                {orders.length}
+              </h2>
             </div>
 
             <div className="rounded-xl border border-gray-800 bg-[#111827] p-5">
@@ -107,7 +109,9 @@ function AdminAnalytics() {
           <div className="rounded-xl border border-gray-800 bg-[#111827] p-5">
             <div className="mb-5 flex items-center gap-3">
               <BarChart3 className="text-blue-400" size={24} />
-              <h2 className="text-lg font-semibold">Order Status Overview</h2>
+              <h2 className="text-lg font-semibold">
+                Order Status Overview
+              </h2>
             </div>
 
             <div className="space-y-5">
@@ -117,7 +121,9 @@ function AdminAnalytics() {
                 ).length;
 
                 const percentage =
-                  orders.length > 0 ? (count / orders.length) * 100 : 0;
+                  orders.length > 0
+                    ? (count / orders.length) * 100
+                    : 0;
 
                 return (
                   <div key={status}>

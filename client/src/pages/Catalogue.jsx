@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
 import {
   Package,
   ArrowUpRight,
@@ -8,6 +9,7 @@ import {
   SlidersHorizontal,
   X,
   Heart,
+  Tag,
 } from "lucide-react";
 
 import { addToWishlist } from "../services/wishlistService";
@@ -58,7 +60,7 @@ const Catalogue = () => {
 
   const serverURL = API_URL.replace(/\/api\/v1\/?$/, "");
 
-  // Fetch products from backend
+  // FETCH PRODUCTS
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -88,8 +90,10 @@ const Catalogue = () => {
     fetchProducts();
   }, [selectedCategory]);
 
-  // Change category
+  // CHANGE CATEGORY
   const handleCategoryChange = (category) => {
+    setCurrentPage(1);
+
     if (category === "All Products") {
       setSearchParams({});
     } else {
@@ -97,7 +101,14 @@ const Catalogue = () => {
     }
   };
 
-  // Filter and sort products
+  // GET ACTUAL SELLING PRICE
+  const getSellingPrice = (product) => {
+    return product.isDiscountActive
+      ? Number(product.discountedPrice)
+      : Number(product.price);
+  };
+
+  // FILTER AND SORT PRODUCTS
   const filteredProducts = useMemo(() => {
     const searchText = search.trim().toLowerCase();
     const minimum = minPrice === "" ? null : Number(minPrice);
@@ -109,33 +120,30 @@ const Catalogue = () => {
           product.name.toLowerCase().includes(searchText) ||
           product.brand.toLowerCase().includes(searchText);
 
+        const sellingPrice = getSellingPrice(product);
+
         const matchesMin =
-          minimum === null || product.price >= minimum;
+          minimum === null || sellingPrice >= minimum;
 
         const matchesMax =
-          maximum === null || product.price <= maximum;
+          maximum === null || sellingPrice <= maximum;
 
         return matchesSearch && matchesMin && matchesMax;
       })
       .sort((a, b) => {
         if (sort === "low") {
-          return a.price - b.price;
+          return getSellingPrice(a) - getSellingPrice(b);
         }
 
         if (sort === "high") {
-          return b.price - a.price;
+          return getSellingPrice(b) - getSellingPrice(a);
         }
 
         return new Date(b.createdAt) - new Date(a.createdAt);
       });
   }, [products, search, sort, minPrice, maxPrice]);
 
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, sort, minPrice, maxPrice, selectedCategory]);
-
-  // Pagination
+  // PAGINATION
   const totalPages = Math.ceil(
     filteredProducts.length / PRODUCTS_PER_PAGE
   );
@@ -147,7 +155,7 @@ const Catalogue = () => {
     startIndex + PRODUCTS_PER_PAGE
   );
 
-  // Image URL
+  // IMAGE URL
   const getImageURL = (image) => {
     if (!image) return "";
 
@@ -156,16 +164,17 @@ const Catalogue = () => {
       : `${serverURL}${image}`;
   };
 
-  // Clear all filters
+  // CLEAR ALL FILTERS
   const clearFilters = () => {
     setSearch("");
     setSort("newest");
     setMinPrice("");
     setMaxPrice("");
+    setCurrentPage(1);
     setSearchParams({});
   };
 
-  // Add Product to Wishlist
+  // ADD PRODUCT TO WISHLIST
   const handleAddToWishlist = async (productId) => {
     const token = localStorage.getItem("token");
 
@@ -194,7 +203,7 @@ const Catalogue = () => {
     <section className="min-h-screen bg-[#080B12] px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
 
-        {/* Page Heading */}
+        {/* PAGE HEADING */}
         <div className="mb-10">
           <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-blue-500">
             NEXCORE Store
@@ -210,7 +219,7 @@ const Catalogue = () => {
           </p>
         </div>
 
-        {/* Categories */}
+        {/* CATEGORIES */}
         <div className="mb-10">
           <h2 className="mb-4 text-lg font-semibold text-white">
             Shop by Category
@@ -233,7 +242,7 @@ const Catalogue = () => {
           </div>
         </div>
 
-        {/* Search */}
+        {/* SEARCH AND SORT */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row">
           <div className="relative flex-1">
             <Search
@@ -244,16 +253,22 @@ const Catalogue = () => {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search products or brands..."
               className="w-full rounded-xl border border-[#263244] bg-[#111827] py-3 pl-12 pr-4 text-white outline-none placeholder:text-gray-500 focus:border-blue-500"
             />
           </div>
 
-          {/* Sorting */}
+          {/* SORTING */}
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setCurrentPage(1);
+            }}
             className="rounded-xl border border-[#263244] bg-[#111827] px-4 py-3 text-white outline-none focus:border-blue-500"
           >
             <option value="newest">Newest First</option>
@@ -262,7 +277,7 @@ const Catalogue = () => {
           </select>
         </div>
 
-        {/* Price Filters */}
+        {/* PRICE FILTERS */}
         <div className="mb-10 rounded-xl border border-[#263244] bg-[#111827] p-5">
           <div className="mb-4 flex items-center gap-2">
             <SlidersHorizontal size={18} className="text-blue-400" />
@@ -272,12 +287,19 @@ const Catalogue = () => {
             </h2>
           </div>
 
+          <p className="mb-4 text-xs text-gray-500">
+            Price filters use the discounted price when an offer is active.
+          </p>
+
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <input
               type="number"
               min="0"
               value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
+              onChange={(e) => {
+                setMinPrice(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Minimum price (₹)"
               className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 text-white outline-none focus:border-blue-500 sm:max-w-xs"
             />
@@ -288,7 +310,10 @@ const Catalogue = () => {
               type="number"
               min="0"
               value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
+              onChange={(e) => {
+                setMaxPrice(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Maximum price (₹)"
               className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 text-white outline-none focus:border-blue-500 sm:max-w-xs"
             />
@@ -303,7 +328,7 @@ const Catalogue = () => {
           </div>
         </div>
 
-        {/* Product Heading */}
+        {/* PRODUCT HEADING */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-white">
@@ -327,21 +352,21 @@ const Catalogue = () => {
           </span>
         </div>
 
-        {/* Loading */}
+        {/* LOADING */}
         {loading && (
           <div className="py-20 text-center text-gray-400">
             Loading products...
           </div>
         )}
 
-        {/* Error */}
+        {/* ERROR */}
         {!loading && error && (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center text-red-400">
             {error}
           </div>
         )}
 
-        {/* Empty State */}
+        {/* EMPTY STATE */}
         {!loading && !error && filteredProducts.length === 0 && (
           <div className="rounded-xl border border-[#263244] bg-[#111827] py-20 text-center">
             <Package
@@ -366,7 +391,7 @@ const Catalogue = () => {
           </div>
         )}
 
-        {/* Product Grid */}
+        {/* PRODUCT GRID */}
         {!loading && !error && currentProducts.length > 0 && (
           <>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -375,7 +400,7 @@ const Catalogue = () => {
                   key={product._id}
                   className="group overflow-hidden rounded-2xl border border-[#263244] bg-[#111827] transition hover:-translate-y-1 hover:border-blue-500/70"
                 >
-                  {/* Product Image */}
+                  {/* PRODUCT IMAGE */}
                   <div className="relative flex h-56 items-center justify-center overflow-hidden bg-[#0D1420]">
                     <Link
                       to={`/product/${product._id}`}
@@ -396,7 +421,15 @@ const Catalogue = () => {
                       )}
                     </Link>
 
-                    {/* Wishlist Button */}
+                    {/* DISCOUNT BADGE */}
+                    {product.isDiscountActive && (
+                      <span className="absolute left-3 top-3 flex items-center gap-1 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-bold text-white shadow-lg">
+                        <Tag size={13} />
+                        {product.discountPercentage}% OFF
+                      </span>
+                    )}
+
+                    {/* WISHLIST BUTTON */}
                     <button
                       type="button"
                       onClick={() => handleAddToWishlist(product._id)}
@@ -415,7 +448,7 @@ const Catalogue = () => {
                     </button>
                   </div>
 
-                  {/* Product Information */}
+                  {/* PRODUCT INFORMATION */}
                   <Link
                     to={`/product/${product._id}`}
                     className="block p-5"
@@ -428,17 +461,41 @@ const Catalogue = () => {
                       {product.name}
                     </h3>
 
-                    <div className="mt-4 flex items-center justify-between">
-                      <span className="text-xl font-bold text-white">
-                        ₹{product.price.toLocaleString("en-IN")}
-                      </span>
+                    {/* PRODUCT PRICE */}
+                    <div className="mt-4">
+                      {product.isDiscountActive ? (
+                        <>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xl font-bold text-green-400">
+                              ₹
+                              {Number(
+                                product.discountedPrice
+                              ).toLocaleString("en-IN")}
+                            </span>
 
-                      <ArrowUpRight
-                        size={20}
-                        className="text-blue-400 transition group-hover:translate-x-1 group-hover:-translate-y-1"
-                      />
+                            <span className="text-sm text-gray-500 line-through">
+                              ₹
+                              {Number(product.price).toLocaleString(
+                                "en-IN"
+                              )}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 text-xs font-medium text-green-400">
+                            {product.discountEvent || "Special Offer"}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-xl font-bold text-white">
+                          ₹
+                          {Number(product.price).toLocaleString(
+                            "en-IN"
+                          )}
+                        </span>
+                      )}
                     </div>
 
+                    {/* STOCK */}
                     <p
                       className={`mt-3 text-sm ${
                         product.stock > 0
@@ -450,12 +507,19 @@ const Catalogue = () => {
                         ? `${product.stock} in stock`
                         : "Out of stock"}
                     </p>
+
+                    <div className="mt-4 flex items-center justify-end">
+                      <ArrowUpRight
+                        size={20}
+                        className="text-blue-400 transition group-hover:translate-x-1 group-hover:-translate-y-1"
+                      />
+                    </div>
                   </Link>
                 </div>
               ))}
             </div>
 
-            {/* Pagination */}
+            {/* PAGINATION */}
             {totalPages > 1 && (
               <div className="mt-12 flex flex-wrap items-center justify-center gap-2">
                 <button
@@ -500,7 +564,6 @@ const Catalogue = () => {
             )}
           </>
         )}
-
       </div>
     </section>
   );

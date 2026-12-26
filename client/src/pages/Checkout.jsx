@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { Tag } from "lucide-react";
 import { getCart } from "../services/cartService";
 import {
   getAddresses,
@@ -15,6 +16,11 @@ const Checkout = () => {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [paymentLoading, setPaymentLoading] = useState(false);
+
+  const SERVER_URL = import.meta.env.VITE_API_URL.replace(
+    /\/api\/v1\/?$/,
+    ""
+  );
 
   const [address, setAddress] = useState({
     name: "",
@@ -50,10 +56,34 @@ const Checkout = () => {
     fetchData();
   }, []);
 
+  const getSellingPrice = (product) => {
+    return product.isDiscountActive
+      ? product.discountedPrice
+      : product.price;
+  };
+
+  const getImageURL = (image) => {
+    if (!image) return "";
+
+    return image.startsWith("http")
+      ? image
+      : `${SERVER_URL}${image.startsWith("/") ? "" : "/uploads/"}${image}`;
+  };
+
+  // Calculate checkout totals using discounted prices
   const total = cart.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) =>
+      sum + getSellingPrice(item.product) * item.quantity,
     0
   );
+
+  const originalTotal = cart.reduce(
+    (sum, item) =>
+      sum + item.product.price * item.quantity,
+    0
+  );
+
+  const totalSavings = originalTotal - total;
 
   const handleChange = (e) => {
     setAddress({
@@ -70,7 +100,8 @@ const Checkout = () => {
 
       setAddresses(result.addresses);
 
-      const newAddress = result.addresses[result.addresses.length - 1];
+      const newAddress =
+        result.addresses[result.addresses.length - 1];
 
       setSelectedAddress(newAddress._id);
       setShowForm(false);
@@ -104,7 +135,7 @@ const Checkout = () => {
       if (result.addresses.length === 0) {
         setShowForm(true);
       }
-    } catch (error) {
+    } catch  {
       alert("Failed to delete address");
     }
   };
@@ -374,40 +405,85 @@ const Checkout = () => {
             <h2 className="mb-5 text-xl font-semibold">Order Summary</h2>
 
             <div className="space-y-4">
-              {cart.map((item) => (
-                <div key={item._id} className="flex items-center gap-3">
-                  <img
-                    src={`http://localhost:5000/uploads/${item.product.images[0]}`}
-                    alt={item.product.name}
-                    className="h-14 w-14 rounded-lg bg-[#080B12] object-contain"
-                  />
+              {cart.map((item) => {
+                const product = item.product;
+                const sellingPrice = getSellingPrice(product);
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {item.product.name}
-                    </p>
+                return (
+                  <div key={item._id} className="flex items-center gap-3">
+                    <img
+                      src={getImageURL(product.images?.[0])}
+                      alt={product.name}
+                      className="h-14 w-14 rounded-lg bg-[#080B12] object-contain"
+                    />
 
-                    <p className="text-xs text-gray-400">
-                      Qty: {item.quantity}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {product.name}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        Qty: {item.quantity}
+                      </p>
+
+                      {product.isDiscountActive && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-green-400">
+                            ₹{sellingPrice.toLocaleString("en-IN")}
+                          </span>
+
+                          <span className="text-xs text-gray-500 line-through">
+                            ₹{product.price.toLocaleString("en-IN")}
+                          </span>
+
+                          <span className="text-xs font-semibold text-red-400">
+                            {product.discountPercentage}% OFF
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-sm font-semibold">
+                        ₹{(sellingPrice * item.quantity).toLocaleString("en-IN")}
+                      </p>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  <p className="text-sm font-semibold">
-                    ₹{(
-                      item.product.price * item.quantity
-                    ).toLocaleString("en-IN")}
-                  </p>
+            <div className="mt-6 space-y-3 border-t border-gray-700 pt-4">
+              <div className="flex justify-between text-sm text-gray-400">
+                <span>Original Price</span>
+                <span>₹{originalTotal.toLocaleString("en-IN")}</span>
+              </div>
+
+              {totalSavings > 0 && (
+                <div className="flex justify-between text-sm text-green-400">
+                  <span className="flex items-center gap-1">
+                    <Tag size={14} />
+                    Discount Savings
+                  </span>
+
+                  <span>
+                    - ₹{totalSavings.toLocaleString("en-IN")}
+                  </span>
                 </div>
-              ))}
+              )}
+
+              <div className="flex justify-between border-t border-gray-700 pt-4">
+                <span className="font-semibold">Total</span>
+
+                <span className="text-xl font-bold text-blue-400">
+                  ₹{total.toLocaleString("en-IN")}
+                </span>
+              </div>
             </div>
 
-            <div className="mt-6 flex justify-between border-t border-gray-700 pt-4">
-              <span className="font-semibold">Total</span>
-
-              <span className="text-xl font-bold text-blue-400">
-                ₹{total.toLocaleString("en-IN")}
-              </span>
-            </div>
+            <p className="mt-4 text-xs text-gray-500">
+              Final payment amount is calculated securely by the server.
+            </p>
           </div>
         </div>
       </div>

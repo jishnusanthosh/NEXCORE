@@ -4,6 +4,52 @@ import Cart from "../../models/Cart.js";
 import User from "../../models/User.js";
 import stripe from "../../config/stripe.js";
 
+// Calculate the actual selling price of a product
+const getProductSellingPrice = (product) => {
+  const now = new Date();
+  const banner = product.discountBanner;
+
+  if (
+    !banner ||
+    !banner.isActive ||
+    banner.promotionType === "none" ||
+    !product.discountPercentage ||
+    !product.discountStartDate ||
+    !product.discountEndDate
+  ) {
+    return {
+      price: product.price,
+      discountPercentage: 0,
+    };
+  }
+
+  const startDate = new Date(product.discountStartDate);
+  const endDate = new Date(product.discountEndDate);
+
+  // Include the complete ending date
+  endDate.setUTCHours(23, 59, 59, 999);
+
+  const isDiscountActive =
+    now >= startDate && now <= endDate;
+
+  if (!isDiscountActive) {
+    return {
+      price: product.price,
+      discountPercentage: 0,
+    };
+  }
+
+  const discountedPrice = Math.round(
+    product.price -
+      (product.price * product.discountPercentage) / 100
+  );
+
+  return {
+    price: discountedPrice,
+    discountPercentage: product.discountPercentage,
+  };
+};
+
 // Create Order and Stripe Checkout Session
 export const createOrder = async (req, res) => {
   let order;
@@ -14,7 +60,13 @@ export const createOrder = async (req, res) => {
     // Get Customer Cart
     const cart = await Cart.findOne({
       user: req.user.userId,
-    }).populate("items.product");
+    }).populate({
+      path: "items.product",
+      populate: {
+        path: "discountBanner",
+        select: "isActive promotionType",
+      },
+    });
 
     if (!cart || cart.items.length === 0) {
       return res.status(400).json({
@@ -50,23 +102,33 @@ export const createOrder = async (req, res) => {
       if (
         !product ||
         !product.isActive ||
-        product.stock < item.quantity
+        product.stock < item.quantity ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0
       ) {
-        throw new Error("Product is unavailable or out of stock");
+        throw new Error(
+          "A product is unavailable or out of stock"
+        );
       }
+
+      // Calculate selling price from database
+      const discount = getProductSellingPrice(product);
 
       return {
         product: product._id,
         name: product.name,
         image: product.images?.[0] || "",
-        price: product.price,
+        price: discount.price,
+        originalPrice: product.price,
+        discountPercentage: discount.discountPercentage,
         quantity: item.quantity,
       };
     });
 
-    // Calculate Total
+    // Calculate Total Using Discounted Prices
     const totalAmount = orderItems.reduce(
-      (total, item) => total + item.price * item.quantity,
+      (total, item) =>
+        total + item.price * item.quantity,
       0
     );
 
@@ -86,10 +148,10 @@ export const createOrder = async (req, res) => {
       totalAmount,
       paymentMethod: "Stripe",
       paymentStatus: "Pending",
-     orderStatus: "Pending",
+      orderStatus: "Pending",
     });
 
-    // Create Stripe Customer Using Saved Address
+    // Create Stripe Customer
     const stripeCustomer = await stripe.customers.create({
       name: address.name,
       email: user.email,
@@ -106,11 +168,8 @@ export const createOrder = async (req, res) => {
     // Create Stripe Checkout Session
     const session = await stripe.checkout.sessions.create({
       customer: stripeCustomer.id,
-
       mode: "payment",
-
-      allowed_payment_method_types: ["card"],
-
+      payment_method_types: ["card"],
       billing_address_collection: "required",
 
       customer_update: {
@@ -122,7 +181,10 @@ export const createOrder = async (req, res) => {
         price_data: {
           currency: "inr",
           product_data: {
-            name: item.name,
+            name:
+              item.discountPercentage > 0
+                ? `${item.name} (${item.discountPercentage}% OFF)`
+                : item.name,
           },
           unit_amount: Math.round(item.price * 100),
         },
@@ -142,7 +204,7 @@ export const createOrder = async (req, res) => {
     order.stripeSessionId = session.id;
     await order.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       checkoutUrl: session.url,
     });
@@ -154,14 +216,12 @@ export const createOrder = async (req, res) => {
       await Order.findByIdAndDelete(order._id);
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
   }
 };
-
-
 
 // Get My Orders
 export const getMyOrders = async (req, res) => {
@@ -170,22 +230,21 @@ export const getMyOrders = async (req, res) => {
       user: req.user.userId,
     }).sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       orders,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("GET ORDERS ERROR:", error.message);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
   }
 };
 
-
-
-
-
+// Stripe Webhook
 export const stripeWebhook = async (req, res) => {
   try {
     const signature = req.headers["stripe-signature"];
@@ -197,42 +256,49 @@ export const stripeWebhook = async (req, res) => {
       process.env.STRIPE_WEBHOOK_SECRET
     );
 
-    // Check successful payment
+    // Check Successful Payment
     if (event.type === "checkout.session.completed") {
       const session = event.data.object;
 
       if (session.payment_status === "paid") {
-        const order = await Order.findById(session.metadata.orderId);
+        const order = await Order.findById(
+          session.metadata.orderId
+        );
 
         if (order && order.paymentStatus !== "Paid") {
           order.paymentStatus = "Paid";
-          order.stripePaymentIntentId = session.payment_intent;
+          order.stripePaymentIntentId =
+            session.payment_intent;
 
           await order.save();
 
-          // Clear user's cart after successful payment
+          // Clear Customer Cart After Successful Payment
           await Cart.findOneAndDelete({
             user: order.user,
           });
 
-          console.log("Payment completed. Order updated:", order._id);
+          console.log(
+            "Payment completed. Order updated:",
+            order._id
+          );
         }
       }
     }
 
-    res.status(200).json({ received: true });
+    return res.status(200).json({
+      received: true,
+    });
   } catch (error) {
     console.error("Stripe Webhook Error:", error.message);
 
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       message: "Webhook signature verification failed",
     });
   }
 };
 
-
-
+// Request Return
 export const requestReturn = async (req, res) => {
   try {
     const { orderId } = req.params;
@@ -247,7 +313,7 @@ export const requestReturn = async (req, res) => {
 
     const order = await Order.findOne({
       _id: orderId,
-      user: req.user._id,
+      user: req.user.userId,
     });
 
     if (!order) {

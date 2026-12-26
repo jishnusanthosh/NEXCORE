@@ -19,6 +19,9 @@ import Profile from "../pages/Profile";
 import Wishlist from "../pages/Wishlist";
 import Orders from "../pages/Orders";
 import NotFound from "../pages/NotFound";
+import PCBuilder from "../pages/PCBuilder";
+
+
 
 import AdminLogin from "../pages/admin/AdminLogin";
 import AdminDashboard from "../pages/admin/AdminDashboard";
@@ -28,6 +31,7 @@ import AdminPayments from "../pages/admin/AdminPayments";
 import AdminCustomers from "../pages/admin/AdminCustomers";
 import AdminAnalytics from "../pages/admin/AdminAnalytics";
 import AdminReturns from "../pages/admin/AdminReturns";
+import AdminBanners from "../pages/admin/AdminBanners";
 
 function AppRoutes() {
   return (
@@ -40,6 +44,7 @@ function AppRoutes() {
         <Route path="/verify-email" element={<OTPVerification />} />
         <Route path="/product/:id" element={<ProductDetails />} />
         <Route path="/catalogue" element={<Catalogue />} />
+        <Route path="/pc-builder" element={<PCBuilder />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/cart" element={<Cart />} />
@@ -63,6 +68,7 @@ function AppRoutes() {
         <Route element={<AdminLayout />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/products" element={<AdminProducts />} />
+          <Route path="/admin/banners" element={<AdminBanners />} />
           <Route path="/admin/orders" element={<AdminOrders />} />
           <Route path="/admin/payments" element={<AdminPayments />} />
           <Route path="/admin/customers" element={<AdminCustomers />} />

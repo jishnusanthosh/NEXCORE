@@ -16,6 +16,10 @@ import orderRoutes from "./routes/orderRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import wishlistRoutes from "./routes/wishlistRoutes.js";
 import bannerRoutes from "./routes/bannerRoutes.js";
+import pcBuilderRoutes from "./routes/pcBuilderRoutes.js";
+
+
+
 
 
 dotenv.config();
@@ -44,6 +48,8 @@ app.use("/api/v1/ai", chatRoutes);
 app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/wishlist", wishlistRoutes);
 app.use("/api/v1/banners", bannerRoutes);
+app.use("/api/v1/pc-builder", pcBuilderRoutes);
+
 
 
 // Static uploads
