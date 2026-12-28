@@ -101,7 +101,7 @@ const ChatMessages = ({ messages = [], loading = false }) => {
 
           <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[#263244] bg-[#111827] px-4 py-3 text-sm text-gray-400">
             <LoaderCircle size={16} className="animate-spin text-blue-400" />
-            NEXCORE AI is thinking...
+            Assistant is thinking...
           </div>
         </div>
       )}

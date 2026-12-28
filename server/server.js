@@ -19,16 +19,12 @@ import bannerRoutes from "./routes/bannerRoutes.js";
 import pcBuilderRoutes from "./routes/pcBuilderRoutes.js";
 
 
-
-
-
 dotenv.config();
 
 const app = express();
 
 app.use(cors({ origin: process.env.CLIENT_URL }));
 
-// Stripe webhook must receive the raw request body
 app.use(
   "/api/v1/orders/webhook",
   express.raw({ type: "application/json" })
@@ -36,7 +32,6 @@ app.use(
 
 app.use(express.json());
 
-// API routes
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/products", userRoutes);
 app.use("/api/v1/admin/auth", adminAuthRoutes);
@@ -51,8 +46,6 @@ app.use("/api/v1/banners", bannerRoutes);
 app.use("/api/v1/pc-builder", pcBuilderRoutes);
 
 
-
-// Static uploads
 app.use("/uploads", express.static("uploads"));
 
 const startServer = async () => {

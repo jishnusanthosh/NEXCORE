@@ -5,7 +5,14 @@ import Product from "../../models/Products.js";
 // Calculate the actual selling price
 const getProductPrice = (product) => {
   const now = new Date();
-  const banner = product.discountBanner;
+
+  // Support both Mongoose documents and plain objects
+  const productData =
+    typeof product.toObject === "function"
+      ? product.toObject()
+      : product;
+
+  const banner = productData.discountBanner;
 
   let isDiscountActive = false;
 
@@ -13,31 +20,31 @@ const getProductPrice = (product) => {
     banner &&
     banner.isActive &&
     banner.promotionType !== "none" &&
-    product.discountPercentage > 0 &&
-    product.discountStartDate &&
-    product.discountEndDate
+    productData.discountPercentage > 0 &&
+    productData.discountStartDate &&
+    productData.discountEndDate
   ) {
-    const startDate = new Date(product.discountStartDate);
-    const endDate = new Date(product.discountEndDate);
+    const startDate = new Date(productData.discountStartDate);
+    const endDate = new Date(productData.discountEndDate);
 
-    // Include the complete ending date
     endDate.setUTCHours(23, 59, 59, 999);
 
     isDiscountActive = now >= startDate && now <= endDate;
   }
 
   const discountPercentage = isDiscountActive
-    ? product.discountPercentage
+    ? productData.discountPercentage
     : 0;
 
   const discountedPrice = isDiscountActive
     ? Math.round(
-        product.price - (product.price * discountPercentage) / 100
+        productData.price -
+          (productData.price * discountPercentage) / 100
       )
-    : product.price;
+    : productData.price;
 
   return {
-    ...product.toObject(),
+    ...productData,
     isDiscountActive,
     discountPercentage,
     discountedPrice,
@@ -64,7 +71,9 @@ const getCartWithPrices = async (userId) => {
 
   cartData.items = cartData.items.map((item) => ({
     ...item,
-    product: item.product ? getProductPrice(item.product) : null,
+    product: item.product
+      ? getProductPrice(item.product)
+      : null,
   }));
 
   return cartData;
@@ -86,12 +95,14 @@ export const getCart = async (req, res) => {
 
     const updatedCart = await getCartWithPrices(req.user.userId);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       cart: updatedCart,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("GET CART ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -103,12 +114,26 @@ export const addToCart = async (req, res) => {
   try {
     const { productId } = req.body;
 
+    if (!productId) {
+      return res.status(400).json({
+        success: false,
+        message: "Product ID is required",
+      });
+    }
+
     const product = await Product.findById(productId);
 
     if (!product || !product.isActive) {
       return res.status(404).json({
         success: false,
         message: "Product not found",
+      });
+    }
+
+    if (product.stock <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Product is out of stock",
       });
     }
 
@@ -128,6 +153,13 @@ export const addToCart = async (req, res) => {
     );
 
     if (existingItem) {
+      if (existingItem.quantity >= product.stock) {
+        return res.status(400).json({
+          success: false,
+          message: "Maximum available stock reached",
+        });
+      }
+
       existingItem.quantity += 1;
     } else {
       cart.items.push({
@@ -140,13 +172,15 @@ export const addToCart = async (req, res) => {
 
     const updatedCart = await getCartWithPrices(req.user.userId);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Product added to cart",
       cart: updatedCart,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("ADD TO CART ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -181,19 +215,44 @@ export const updateCart = async (req, res) => {
       });
     }
 
+    const product = await Product.findById(productId);
+
+    if (!product || !product.isActive) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Quantity must be at least 1",
+      });
+    }
+
+    if (quantity > product.stock) {
+      return res.status(400).json({
+        success: false,
+        message: "Requested quantity exceeds available stock",
+      });
+    }
+
     item.quantity = quantity;
 
     await cart.save();
 
     const updatedCart = await getCartWithPrices(req.user.userId);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Cart updated",
       cart: updatedCart,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("UPDATE CART ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -224,13 +283,15 @@ export const removeFromCart = async (req, res) => {
 
     const updatedCart = await getCartWithPrices(req.user.userId);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Product removed from cart",
       cart: updatedCart,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("REMOVE CART ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -257,13 +318,15 @@ export const clearCart = async (req, res) => {
 
     const updatedCart = await getCartWithPrices(req.user.userId);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Cart cleared",
       cart: updatedCart,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("CLEAR CART ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

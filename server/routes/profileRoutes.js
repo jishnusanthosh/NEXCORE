@@ -6,17 +6,22 @@ import {
   updateMyProfile,
 } from "../controllers/user/profileController.js";
 
+import {
+  getMyWallet,
+} from "../controllers/user/walletController.js";
+
 import protect from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// All profile routes require login
+// All user routes require login
 router.use(protect);
 
-// Get customer profile
+// CUSTOMER PROFILE
 router.get("/", getMyProfile);
-
-// Update customer profile
 router.put("/", updateMyProfile);
+
+// CUSTOMER WALLET
+router.get("/wallet", getMyWallet);
 
 export default router;

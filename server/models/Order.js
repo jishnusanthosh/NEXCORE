@@ -32,7 +32,7 @@ const orderSchema = new mongoose.Schema(
         },
         originalPrice: {
           type: Number,
-          required: 0,
+          default: 0,
         },
         discountPercentage: {
           type: Number,
@@ -62,11 +62,43 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
-    // Payment Details
+    // Wallet and Stripe Payment Details
     paymentMethod: {
       type: String,
-      enum: ["Stripe"],
+      enum: ["Stripe", "Wallet", "Wallet + Stripe"],
       default: "Stripe",
+    },
+
+    walletAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    stripeAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    walletDeducted: {
+      type: Boolean,
+      default: false,
+    },
+
+    walletRefunded: {
+      type: Boolean,
+      default: false,
+    },
+
+    walletDeductedAt: {
+      type: Date,
+      default: null,
+    },
+
+    walletRefundedAt: {
+      type: Date,
+      default: null,
     },
 
     paymentStatus: {
@@ -85,6 +117,7 @@ const orderSchema = new mongoose.Schema(
       default: "",
     },
 
+    // Order Status
     orderStatus: {
       type: String,
       enum: [
@@ -107,6 +140,7 @@ const orderSchema = new mongoose.Schema(
         "Requested",
         "Approved",
         "Rejected",
+        "Collected",
         "Refunded",
       ],
       default: "Not Requested",
@@ -117,10 +151,36 @@ const orderSchema = new mongoose.Schema(
       default: "",
     },
 
+    returnAmount: {
+      type: Number,
+      default: 0,
+    },
+
+    returnApprovedAt: {
+      type: Date,
+      default: null,
+    },
+
+    collectedAt: {
+      type: Date,
+      default: null,
+    },
+
+    refundedAt: {
+      type: Date,
+      default: null,
+    },
+
     // Refund Details
     refundAmount: {
       type: Number,
       default: 0,
+    },
+
+    refundMethod: {
+      type: String,
+      enum: ["Wallet"],
+      default: "Wallet",
     },
 
     stripeRefundId: {

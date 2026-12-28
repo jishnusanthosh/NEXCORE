@@ -1,6 +1,7 @@
 
 import Product from "../models/Products.js";
 
+// Product category keywords
 const categoryKeywords = {
   CPU: ["cpu", "processor"],
   GPU: ["gpu", "graphics card", "graphic card"],
@@ -21,6 +22,18 @@ const categoryKeywords = {
   "Gaming Laptop": ["gaming laptop", "laptop", "notebook"],
 };
 
+const pcCategories = [
+  "CPU",
+  "Motherboard",
+  "GPU",
+  "RAM",
+  "Storage",
+  "Power Supply",
+  "Cabinet",
+  "Cooler",
+];
+
+// Extract budget from user message
 const getBudget = (message) => {
   const text = message.toLowerCase().replace(/,/g, "");
 
@@ -28,11 +41,15 @@ const getBudget = (message) => {
 
   const patterns = [
     new RegExp(`(?:₹|rs\\.?|inr)\\s*${amountPattern}`, "i"),
+
     new RegExp(
       `(?:budget|under|below|within|around|maximum|max)\\s*(?:of|is|around)?\\s*(?:₹|rs\\.?|inr)?\\s*${amountPattern}`,
       "i"
     ),
+
     new RegExp(`${amountPattern}\\s*(?:budget|maximum|max)`, "i"),
+
+    new RegExp(`${amountPattern}\\s*(?:inr|rs\\.?|rupees)`, "i"),
   ];
 
   for (const pattern of patterns) {
@@ -61,35 +78,43 @@ const getBudget = (message) => {
   return null;
 };
 
+// Identify PC build requests
+const isPCBuildRequest = (message) => {
+  const text = message.toLowerCase();
+
+  const hasPCKeyword =
+    /\b(pc|desktop|computer|gaming rig|custom rig)\b/i.test(text);
+
+  const hasBuildIntent =
+    /\b(build|builds|assemble|assembling|configuration|configure|suggest|recommend|specs|specification|available|budget|gaming|workstation|rendering|editing)\b/i.test(
+      text
+    );
+
+  const followUpIntent =
+    /\b(available specs|available products|available components|suggest with|recommend with|budget pc|available pc|build a pc|building a pc)\b/i.test(
+      text
+    );
+
+  return (hasPCKeyword && hasBuildIntent) || followUpIntent;
+};
+
+// Identify laptop requests
+const isLaptopRequest = (message) => {
+  return /\b(laptop|notebook|autocad|auto cad|cad|drafting|draftsman|draftsmen|draftman|draughtsman)\b/i.test(
+    message
+  );
+};
+
+// Find requested categories
 const getCategories = (message) => {
   const text = message.toLowerCase();
 
-  const laptopIntent =
-    /\b(autocad|auto cad|cad|drafting|draftsman|draftsmen|draftman|draughtsman)\b/i.test(
-      text
-    );
-
-  if (laptopIntent) {
+  if (isLaptopRequest(text)) {
     return ["Gaming Laptop"];
   }
 
-  const desktopBuildIntent =
-    /\b(pc|desktop|computer)\b/i.test(text) &&
-    /\b(build|assemble|assembling|editing|video editing|gaming|workstation|rendering|design|suggest|recommend)\b/i.test(
-      text
-    );
-
-  if (desktopBuildIntent) {
-    return [
-      "CPU",
-      "GPU",
-      "Motherboard",
-      "RAM",
-      "Storage",
-      "Power Supply",
-      "Cabinet",
-      "Cooler",
-    ];
+  if (isPCBuildRequest(text)) {
+    return pcCategories;
   }
 
   return Object.entries(categoryKeywords)
@@ -97,56 +122,6 @@ const getCategories = (message) => {
       keywords.some((keyword) => text.includes(keyword))
     )
     .map(([category]) => category);
-};
-
-// Find products using their actual names
-const getExactProduct = async (message) => {
-  const searchText = message
-    .toLowerCase()
-    .replace(/[^\w\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!searchText) return [];
-
-  // First check exact product name
-  const exactProduct = await Product.findOne({
-    isActive: true,
-    stock: { $gt: 0 },
-    name: { $regex: `^${searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
-  })
-    .select(
-      "name brand category description price stock specifications images"
-    )
-    .lean();
-
-  if (exactProduct) {
-    return [exactProduct];
-  }
-
-  // Check partial product name
-  const searchWords = searchText.split(" ").filter((word) => word.length > 2);
-
-  if (searchWords.length === 0) return [];
-
-  const productConditions = searchWords.map((word) => ({
-    name: {
-      $regex: word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      $options: "i",
-    },
-  }));
-
-  return Product.find({
-    isActive: true,
-    stock: { $gt: 0 },
-    $and: productConditions,
-  })
-    .select(
-      "name brand category description price stock specifications images"
-    )
-    .sort({ isFeatured: -1, price: 1 })
-    .limit(10)
-    .lean();
 };
 
 // Format product data for AI and frontend
@@ -163,65 +138,124 @@ const formatProducts = (products) => {
       product.specifications instanceof Map
         ? Object.fromEntries(product.specifications)
         : product.specifications || {},
+    compatibility: product.compatibility || {},
     images: product.images || [],
+    discountPercentage: product.discountPercentage || 0,
+    discountStartDate: product.discountStartDate || null,
+    discountEndDate: product.discountEndDate || null,
   }));
 };
 
+// Find a specifically mentioned product
+const getExactProduct = async (message) => {
+  const searchText = message
+    .toLowerCase()
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!searchText) return [];
+
+  const escapeRegex = (value) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  // Exact product name
+  const exactProduct = await Product.findOne({
+    isActive: true,
+    stock: { $gt: 0 },
+    name: {
+      $regex: `^${escapeRegex(searchText)}$`,
+      $options: "i",
+    },
+  })
+    .select(
+      "name brand category description price stock specifications images compatibility discountPercentage discountStartDate discountEndDate"
+    )
+    .lean();
+
+  if (exactProduct) {
+    return [exactProduct];
+  }
+
+  return [];
+};
+
+// Fetch available products category by category
+const getProductsByCategories = async (categories) => {
+  const allProducts = [];
+
+  for (const category of categories) {
+    const products = await Product.find({
+      isActive: true,
+      stock: { $gt: 0 },
+      category,
+    })
+      .select(
+        "name brand category description price stock specifications images compatibility discountPercentage discountStartDate discountEndDate isFeatured"
+      )
+      .sort({ price: 1, isFeatured: -1 })
+      .limit(8)
+      .lean();
+
+    allProducts.push(...products);
+  }
+
+  return allProducts;
+};
+
+// Main product recommendation function
 export const getRelevantProducts = async (message) => {
   const budget = getBudget(message);
   const categories = getCategories(message);
+  const pcBuildRequest = isPCBuildRequest(message);
 
   console.log("PRODUCT SEARCH:", {
     message,
     budget,
     categories,
+    pcBuildRequest,
   });
 
-  // First search for a specific product name
-  const specificProducts = await getExactProduct(message);
+  // Search exact product only for non-PC-build requests
+  if (!pcBuildRequest) {
+    const specificProducts = await getExactProduct(message);
 
-  if (specificProducts.length > 0) {
-    console.log("SPECIFIC PRODUCTS FOUND:", specificProducts.length);
+    if (specificProducts.length > 0) {
+      console.log("SPECIFIC PRODUCTS FOUND:", specificProducts.length);
 
-    return {
-      budget,
-      categories: specificProducts.map((product) => product.category),
-      products: formatProducts(specificProducts),
-    };
+      return {
+        budget,
+        categories: specificProducts.map((product) => product.category),
+        isPCBuildRequest: false,
+        products: formatProducts(specificProducts),
+      };
+    }
   }
 
-  // If no specific product was found, search by category
+  // No matching category
   if (categories.length === 0) {
     return {
       budget,
       categories: [],
+      isPCBuildRequest: false,
       products: [],
     };
   }
 
-  const filter = {
-    isActive: true,
-    stock: { $gt: 0 },
-    category: { $in: categories },
-  };
-
-  if (budget !== null) {
-    filter.price = { $lte: budget };
-  }
-
-  const products = await Product.find(filter)
-    .select(
-      "name brand category description price stock specifications images"
-    )
-    .sort({ isFeatured: -1, price: 1 })
-    .limit(20)
-    .lean();
+  // IMPORTANT:
+  // Do not apply the complete PC budget to individual products.
+  // Fetch affordable candidates from every requested category.
+  const products = await getProductsByCategories(categories);
 
   console.log("MATCHED PRODUCTS:", products.length);
 
+  const formattedProducts = formatProducts(products);
+
+  // Return all available products and budget to the AI.
   return {
     budget,
     categories,
-    products: formatProducts(products),
+    isPCBuildRequest: pcBuildRequest,
+    products: formattedProducts,
   };
 };

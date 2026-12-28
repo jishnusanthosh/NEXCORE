@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import Order from "../../models/Order.js";
 import Cart from "../../models/Cart.js";
 import User from "../../models/User.js";
@@ -26,11 +27,9 @@ const getProductSellingPrice = (product) => {
   const startDate = new Date(product.discountStartDate);
   const endDate = new Date(product.discountEndDate);
 
-  // Include the complete ending date
   endDate.setUTCHours(23, 59, 59, 999);
 
-  const isDiscountActive =
-    now >= startDate && now <= endDate;
+  const isDiscountActive = now >= startDate && now <= endDate;
 
   if (!isDiscountActive) {
     return {
@@ -40,8 +39,7 @@ const getProductSellingPrice = (product) => {
   }
 
   const discountedPrice = Math.round(
-    product.price -
-      (product.price * product.discountPercentage) / 100
+    product.price - (product.price * product.discountPercentage) / 100
   );
 
   return {
@@ -50,126 +48,275 @@ const getProductSellingPrice = (product) => {
   };
 };
 
-// Create Order and Stripe Checkout Session
+// Restore wallet money when Stripe payment fails or expires
+const restoreWalletForFailedOrder = async (orderId) => {
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (
+        !order ||
+        order.paymentStatus === "Paid" ||
+        order.paymentStatus === "Failed"
+      ) {
+        return;
+      }
+
+      if (
+        order.walletAmount > 0 &&
+        order.walletDeducted &&
+        !order.walletRefunded
+      ) {
+        const user = await User.findById(order.user).session(session);
+
+        if (!user) {
+          throw new Error("Customer not found while restoring wallet");
+        }
+
+        user.walletBalance =
+          (user.walletBalance || 0) + order.walletAmount;
+
+        user.walletTransactions.push({
+          type: "Credit",
+          amount: order.walletAmount,
+          description: `Wallet payment restored for failed order ${order._id}`,
+          order: order._id,
+        });
+
+        await user.save({ session });
+
+        order.walletRefunded = true;
+        order.walletRefundedAt = new Date();
+      }
+
+      order.paymentStatus = "Failed";
+
+      await order.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Create Order and Apply Wallet + Stripe Payment
 export const createOrder = async (req, res) => {
   let order;
+  let stripeAmount = 0;
+
+  const dbSession = await mongoose.startSession();
 
   try {
     const { addressId } = req.body;
 
-    // Get Customer Cart
-    const cart = await Cart.findOne({
-      user: req.user.userId,
-    }).populate({
-      path: "items.product",
-      populate: {
-        path: "discountBanner",
-        select: "isActive promotionType",
-      },
-    });
-
-    if (!cart || cart.items.length === 0) {
+    if (!addressId) {
       return res.status(400).json({
         success: false,
-        message: "Your cart is empty",
+        message: "Please select a delivery address",
       });
     }
 
-    // Get User Details
-    const user = await User.findById(req.user.userId);
+    // Create order and deduct wallet in one database transaction
+    await dbSession.withTransaction(async () => {
+      // Get Customer Cart
+      const cart = await Cart.findOne({
+        user: req.user.userId,
+      })
+        .session(dbSession)
+        .populate({
+          path: "items.product",
+          populate: {
+            path: "discountBanner",
+            select: "isActive promotionType",
+          },
+        });
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    // Get Selected Address
-    const address = user.addresses.id(addressId);
-
-    if (!address) {
-      return res.status(404).json({
-        success: false,
-        message: "Delivery address not found",
-      });
-    }
-
-    // Prepare Order Items
-    const orderItems = cart.items.map((item) => {
-      const product = item.product;
-
-      if (
-        !product ||
-        !product.isActive ||
-        product.stock < item.quantity ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity <= 0
-      ) {
-        throw new Error(
-          "A product is unavailable or out of stock"
-        );
+      if (!cart || cart.items.length === 0) {
+        throw new Error("Your cart is empty");
       }
 
-      // Calculate selling price from database
-      const discount = getProductSellingPrice(product);
+      // Get User Details
+      const user = await User.findById(req.user.userId).session(
+        dbSession
+      );
 
-      return {
-        product: product._id,
-        name: product.name,
-        image: product.images?.[0] || "",
-        price: discount.price,
-        originalPrice: product.price,
-        discountPercentage: discount.discountPercentage,
-        quantity: item.quantity,
-      };
+      if (!user) {
+        throw new Error("User not found");
+      }
+
+      // Get Selected Address
+      const address = user.addresses.id(addressId);
+
+      if (!address) {
+        throw new Error("Delivery address not found");
+      }
+
+      // Prepare Order Items
+      const orderItems = cart.items.map((item) => {
+        const product = item.product;
+
+        if (
+          !product ||
+          !product.isActive ||
+          product.stock < item.quantity ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity <= 0
+        ) {
+          throw new Error(
+            "A product is unavailable or out of stock"
+          );
+        }
+
+        const discount = getProductSellingPrice(product);
+
+        return {
+          product: product._id,
+          name: product.name,
+          image: product.images?.[0] || "",
+          price: discount.price,
+          originalPrice: product.price,
+          discountPercentage: discount.discountPercentage,
+          quantity: item.quantity,
+        };
+      });
+
+      // Calculate Total Using Discounted Prices
+      const totalAmount = Math.round(
+        orderItems.reduce(
+          (total, item) => total + item.price * item.quantity,
+          0
+        ) * 100
+      ) / 100;
+
+      // Calculate Wallet and Stripe Amounts
+      const availableBalance = Math.max(
+        0,
+        Number(user.walletBalance || 0)
+      );
+
+      const walletAmount =
+        Math.round(Math.min(availableBalance, totalAmount) * 100) /
+        100;
+
+      stripeAmount =
+        Math.round((totalAmount - walletAmount) * 100) / 100;
+
+      let paymentMethod = "Stripe";
+
+      if (walletAmount > 0 && stripeAmount > 0) {
+        paymentMethod = "Wallet + Stripe";
+      } else if (walletAmount > 0 && stripeAmount === 0) {
+        paymentMethod = "Wallet";
+      }
+
+      // Create Order
+      const createdOrders = await Order.create(
+        [
+          {
+            user: req.user.userId,
+            items: orderItems,
+            shippingAddress: {
+              name: address.name,
+              phone: address.phone,
+              street: address.street,
+              city: address.city,
+              state: address.state,
+              pincode: address.pincode,
+              addressType: address.addressType,
+            },
+            totalAmount,
+            walletAmount,
+            stripeAmount,
+            walletDeducted: walletAmount > 0,
+            walletDeductedAt:
+              walletAmount > 0 ? new Date() : null,
+            paymentMethod,
+            paymentStatus:
+              stripeAmount === 0 ? "Paid" : "Pending",
+            orderStatus: "Pending",
+          },
+        ],
+        { session: dbSession }
+      );
+
+      order = createdOrders[0];
+
+      // Deduct Wallet Balance
+      if (walletAmount > 0) {
+        const updatedUser = await User.findOneAndUpdate(
+          {
+            _id: user._id,
+            walletBalance: { $gte: walletAmount },
+          },
+          {
+            $inc: {
+              walletBalance: -walletAmount,
+            },
+            $push: {
+              walletTransactions: {
+                type: "Debit",
+                amount: walletAmount,
+                description: `Wallet payment for order ${order._id}`,
+                order: order._id,
+              },
+            },
+          },
+          {
+            new: true,
+            session: dbSession,
+          }
+        );
+
+        if (!updatedUser) {
+          throw new Error(
+            "Insufficient wallet balance. Please try again."
+          );
+        }
+      }
+
+      // Full Wallet Payment: No Stripe Required
+      if (stripeAmount === 0) {
+        await Cart.findOneAndDelete(
+          { user: req.user.userId },
+          { session: dbSession }
+        );
+      }
     });
 
-    // Calculate Total Using Discounted Prices
-    const totalAmount = orderItems.reduce(
-      (total, item) =>
-        total + item.price * item.quantity,
-      0
-    );
+    // Release MongoDB Session
+    await dbSession.endSession();
 
-    // Create Pending Order
-    order = await Order.create({
-      user: req.user.userId,
-      items: orderItems,
-      shippingAddress: {
-        name: address.name,
-        phone: address.phone,
-        street: address.street,
-        city: address.city,
-        state: address.state,
-        pincode: address.pincode,
-        addressType: address.addressType,
-      },
-      totalAmount,
-      paymentMethod: "Stripe",
-      paymentStatus: "Pending",
-      orderStatus: "Pending",
-    });
+    // Full Wallet Payment Response
+    if (stripeAmount === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "Order placed successfully using your wallet",
+        order,
+      });
+    }
+
+    // Get Customer Details for Stripe
+    const user = await User.findById(req.user.userId);
 
     // Create Stripe Customer
     const stripeCustomer = await stripe.customers.create({
-      name: address.name,
+      name: order.shippingAddress.name,
       email: user.email,
-      phone: address.phone,
+      phone: order.shippingAddress.phone,
       address: {
-        line1: address.street,
-        city: address.city,
-        state: address.state,
-        postal_code: address.pincode,
+        line1: order.shippingAddress.street,
+        city: order.shippingAddress.city,
+        state: order.shippingAddress.state,
+        postal_code: order.shippingAddress.pincode,
         country: "IN",
       },
     });
 
-    // Create Stripe Checkout Session
-    const session = await stripe.checkout.sessions.create({
+    // Create Stripe Checkout Session for Remaining Amount Only
+    const checkoutSession = await stripe.checkout.sessions.create({
       customer: stripeCustomer.id,
       mode: "payment",
-      payment_method_types: ["card"],
       billing_address_collection: "required",
 
       customer_update: {
@@ -177,23 +324,25 @@ export const createOrder = async (req, res) => {
         name: "auto",
       },
 
-      line_items: orderItems.map((item) => ({
-        price_data: {
-          currency: "inr",
-          product_data: {
-            name:
-              item.discountPercentage > 0
-                ? `${item.name} (${item.discountPercentage}% OFF)`
-                : item.name,
+      line_items: [
+        {
+          price_data: {
+            currency: "inr",
+            product_data: {
+              name: `NEXCORE Order ${order._id}`,
+              description: "Remaining amount after wallet payment",
+            },
+            unit_amount: Math.round(stripeAmount * 100),
           },
-          unit_amount: Math.round(item.price * 100),
+          quantity: 1,
         },
-        quantity: item.quantity,
-      })),
+      ],
 
       metadata: {
         orderId: order._id.toString(),
       },
+
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
 
       success_url: `${process.env.CLIENT_URL}/orders?payment=success&session_id={CHECKOUT_SESSION_ID}`,
 
@@ -201,25 +350,51 @@ export const createOrder = async (req, res) => {
     });
 
     // Save Stripe Session ID
-    order.stripeSessionId = session.id;
+    order.stripeSessionId = checkoutSession.id;
     await order.save();
 
     return res.status(200).json({
       success: true,
-      checkoutUrl: session.url,
+      message: "Continue to Stripe payment",
+      checkoutUrl: checkoutSession.url,
     });
   } catch (error) {
-    console.error("Checkout Error:", error.message);
+    console.error("Checkout Error:", error);
 
-    // Delete Pending Order If Checkout Creation Fails
-    if (order) {
-      await Order.findByIdAndDelete(order._id);
+    // Restore wallet if Stripe Checkout could not be created
+    if (order && stripeAmount > 0) {
+      try {
+        await restoreWalletForFailedOrder(order._id);
+      } catch (restoreError) {
+        console.error(
+          "Wallet restoration error:",
+          restoreError
+        );
+      }
     }
 
-    return res.status(500).json({
+    const clientErrors = [
+      "Your cart is empty",
+      "User not found",
+      "Delivery address not found",
+      "A product is unavailable or out of stock",
+      "Insufficient wallet balance. Please try again.",
+    ];
+
+    const statusCode = clientErrors.includes(error.message)
+      ? 400
+      : 500;
+
+    return res.status(statusCode).json({
       success: false,
-      message: error.message,
+      message: error.message || "Failed to create order",
     });
+  } finally {
+    if (dbSession.inTransaction()) {
+      await dbSession.abortTransaction();
+    }
+
+    await dbSession.endSession();
   }
 };
 
@@ -256,19 +431,27 @@ export const stripeWebhook = async (req, res) => {
       process.env.STRIPE_WEBHOOK_SECRET
     );
 
-    // Check Successful Payment
+    // Successful Stripe Payment
     if (event.type === "checkout.session.completed") {
-      const session = event.data.object;
+      const stripeSession = event.data.object;
 
-      if (session.payment_status === "paid") {
+      if (stripeSession.payment_status === "paid") {
         const order = await Order.findById(
-          session.metadata.orderId
+          stripeSession.metadata.orderId
         );
 
         if (order && order.paymentStatus !== "Paid") {
+          const expectedAmount = Math.round(
+            order.stripeAmount * 100
+          );
+
+          if (stripeSession.amount_total !== expectedAmount) {
+            throw new Error("Stripe payment amount mismatch");
+          }
+
           order.paymentStatus = "Paid";
           order.stripePaymentIntentId =
-            session.payment_intent;
+            stripeSession.payment_intent;
 
           await order.save();
 
@@ -285,6 +468,33 @@ export const stripeWebhook = async (req, res) => {
       }
     }
 
+    // Restore Wallet When Stripe Session Expires
+    if (event.type === "checkout.session.expired") {
+      const stripeSession = event.data.object;
+
+      if (stripeSession.metadata.orderId) {
+        await restoreWalletForFailedOrder(
+          stripeSession.metadata.orderId
+        );
+
+        console.log(
+          "Expired checkout. Wallet restored:",
+          stripeSession.metadata.orderId
+        );
+      }
+    }
+
+    // Restore Wallet When Stripe Payment Fails
+    if (event.type === "checkout.session.async_payment_failed") {
+      const stripeSession = event.data.object;
+
+      if (stripeSession.metadata.orderId) {
+        await restoreWalletForFailedOrder(
+          stripeSession.metadata.orderId
+        );
+      }
+    }
+
     return res.status(200).json({
       received: true,
     });
@@ -293,7 +503,7 @@ export const stripeWebhook = async (req, res) => {
 
     return res.status(400).json({
       success: false,
-      message: "Webhook signature verification failed",
+      message: "Webhook processing failed",
     });
   }
 };

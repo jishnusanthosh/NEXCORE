@@ -1,10 +1,12 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Mail,
   Lock,
   ArrowRight,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 function Login() {
@@ -12,6 +14,7 @@ function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -47,11 +50,12 @@ function Login() {
         throw new Error(data.message || "Login failed");
       }
 
-      // Store JWT token and user details
+
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      // Navigate to Home page
+      window.dispatchEvent(new Event("authUpdated"));
+
       navigate("/", { replace: true });
 
     } catch (error) {
@@ -65,7 +69,7 @@ function Login() {
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[#080B12]">
       <div className="w-full max-w-md">
 
-        {/* Heading */}
+  
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-white">
             Welcome Back
@@ -76,12 +80,10 @@ function Login() {
           </p>
         </div>
 
-        {/* Login Form */}
         <div className="bg-[#111827] border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-
           <form onSubmit={handleLogin} className="space-y-5">
 
-            {/* Email */}
+       
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
                 Email Address
@@ -103,20 +105,11 @@ function Login() {
               </div>
             </div>
 
-            {/* Password */}
+      
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium text-gray-300">
-                  Password
-                </label>
-
-                <Link
-                  to="/forgot-password"
-                  className="text-xs text-blue-500 hover:text-blue-400 transition-colors"
-                >
-                  Forgot Password?
-                </Link>
-              </div>
+              <label className="block text-sm font-medium text-gray-300 mb-2">
+                Password
+              </label>
 
               <div className="relative">
                 <Lock
@@ -125,23 +118,46 @@ function Login() {
                 />
 
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full h-12 pl-11 pr-4 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full h-12 pl-11 pr-12 rounded-lg bg-[#080B12] border border-gray-700 text-white placeholder:text-gray-600 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
+                </button>
               </div>
             </div>
 
-            {/* Error Message */}
+      
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-xs text-blue-500 hover:text-blue-400 transition-colors"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+
+         
             {error && (
               <p className="text-sm text-red-400 text-center">
                 {error}
               </p>
             )}
 
-            {/* Login Button */}
+       
             <button
               type="submit"
               disabled={loading}
@@ -151,10 +167,8 @@ function Login() {
 
               {!loading && <ArrowRight size={18} />}
             </button>
-
           </form>
 
-          {/* Register Link */}
           <div className="mt-7 pt-6 border-t border-gray-800 text-center">
             <p className="text-sm text-gray-400">
               Don't have an account?{" "}
@@ -167,7 +181,6 @@ function Login() {
               </Link>
             </p>
           </div>
-
         </div>
       </div>
     </div>

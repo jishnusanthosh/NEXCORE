@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 
+// Address Schema
 const addressSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -39,6 +40,38 @@ const addressSchema = new mongoose.Schema({
   },
 });
 
+// Wallet Transaction Schema
+const walletTransactionSchema = new mongoose.Schema({
+  type: {
+    type: String,
+    enum: ["Credit", "Debit"],
+    required: true,
+  },
+
+  amount: {
+    type: Number,
+    required: true,
+    min: 0,
+  },
+
+  description: {
+    type: String,
+    required: true,
+  },
+
+  order: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Order",
+    default: null,
+  },
+
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
+// User Schema
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -90,6 +123,18 @@ const userSchema = new mongoose.Schema(
 
     addresses: {
       type: [addressSchema],
+      default: [],
+    },
+
+    // Customer Wallet
+    walletBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    walletTransactions: {
+      type: [walletTransactionSchema],
       default: [],
     },
   },

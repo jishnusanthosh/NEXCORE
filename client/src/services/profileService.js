@@ -32,3 +32,16 @@ export const updateMyProfile = async (name) => {
 
   return response.data;
 };
+
+// Get logged-in user's wallet
+export const getMyWallet = async () => {
+  const token = localStorage.getItem("token");
+
+  const response = await axios.get(`${API_URL}/wallet`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  return response.data;
+};

@@ -16,7 +16,7 @@ const ChatHeader = ({ onClose, onNewChat }) => {
 
           <p className="flex items-center gap-2 text-xs text-gray-400">
             <span className="h-2 w-2 rounded-full bg-green-500" />
-            Your Gaming Hardware Assistant
+            Your Gaming Assistant
           </p>
         </div>
       </div>

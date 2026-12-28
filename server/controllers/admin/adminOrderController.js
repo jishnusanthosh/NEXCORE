@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 import Order from "../../models/Order.js";
+import User from "../../models/User.js";
 
 // GET ALL ORDERS
 export const getAllOrders = async (req, res) => {
@@ -73,15 +74,15 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-  const allowedStatuses = [
-  "Pending",
-  "Processing",
-  "Packed",
-  "Dispatched",
-  "Shipped",
-  "Delivered",
-  "Cancelled",
-];
+    const allowedStatuses = [
+      "Pending",
+      "Processing",
+      "Packed",
+      "Dispatched",
+      "Shipped",
+      "Delivered",
+      "Cancelled",
+    ];
 
     if (!allowedStatuses.includes(orderStatus)) {
       return res.status(400).json({
@@ -99,17 +100,13 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    if (order.orderStatus === "Cancelled") {
+    if (
+      order.orderStatus === "Cancelled" ||
+      order.orderStatus === "Delivered"
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Cancelled orders cannot be updated",
-      });
-    }
-
-    if (order.orderStatus === "Delivered") {
-      return res.status(400).json({
-        success: false,
-        message: "Delivered orders cannot be updated",
+        message: "This order status cannot be updated",
       });
     }
 
@@ -139,13 +136,13 @@ export const updateOrderStatus = async (req, res) => {
   }
 };
 
-
-
 // GET ALL RETURN REQUESTS
 export const getAllReturnRequests = async (req, res) => {
   try {
     const orders = await Order.find({
-      returnStatus: "Requested",
+      returnStatus: {
+        $in: ["Requested", "Approved", "Collected"],
+      },
     })
       .populate("user", "name email")
       .sort({ createdAt: -1 });
@@ -193,13 +190,23 @@ export const approveReturnRequest = async (req, res) => {
       });
     }
 
+    if (order.paymentStatus !== "Paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Only paid orders can be returned",
+      });
+    }
+
     order.returnStatus = "Approved";
+    order.returnAmount = order.totalAmount;
+    order.returnApprovedAt = new Date();
+    order.refundMethod = "Wallet";
 
     await order.save();
 
     return res.status(200).json({
       success: true,
-      message: "Return request approved successfully",
+      message: "Return request approved successfully. Waiting for product collection.",
       order,
     });
   } catch (error) {
@@ -256,5 +263,160 @@ export const rejectReturnRequest = async (req, res) => {
       success: false,
       message: "Failed to reject return request",
     });
+  }
+};
+
+// CONFIRM PRODUCT COLLECTION
+export const confirmReturnCollection = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID",
+      });
+    }
+
+    const order = await Order.findOne({
+      _id: orderId,
+      returnStatus: "Approved",
+    });
+
+    if (!order) {
+      return res.status(400).json({
+        success: false,
+        message: "Return must be approved before confirming collection",
+      });
+    }
+
+    order.returnStatus = "Collected";
+    order.collectedAt = new Date();
+
+    await order.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Returned product collection confirmed. Ready for wallet refund.",
+      order,
+    });
+  } catch (error) {
+    console.error("CONFIRM RETURN COLLECTION ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to confirm product collection",
+    });
+  }
+};
+
+// CREDIT REFUND TO CUSTOMER WALLET
+export const creditReturnRefund = async (req, res) => {
+  const { orderId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order ID",
+    });
+  }
+
+  let session;
+
+  try {
+    session = await mongoose.startSession();
+
+    let refundedAmount = 0;
+    let refundedOrder = null;
+
+    await session.withTransaction(async () => {
+      // Only collected returns can receive a refund
+      const order = await Order.findOne({
+        _id: orderId,
+        returnStatus: "Collected",
+      }).session(session);
+
+      if (!order) {
+        throw new Error("RETURN_NOT_COLLECTED");
+      }
+
+      if (order.paymentStatus !== "Paid") {
+        throw new Error("ORDER_NOT_PAID");
+      }
+
+      const amount = Number(order.returnAmount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("INVALID_REFUND_AMOUNT");
+      }
+
+      const user = await User.findById(order.user).session(session);
+
+      if (!user) {
+        throw new Error("CUSTOMER_NOT_FOUND");
+      }
+
+      // Add refund to wallet
+      user.walletBalance = Number(user.walletBalance || 0) + amount;
+
+      user.walletTransactions.push({
+        type: "Credit",
+        amount,
+        description: `Return refund for order #${order._id}`,
+        order: order._id,
+      });
+
+      await user.save({ session });
+
+      // Update return status after wallet credit
+      order.returnStatus = "Refunded";
+      order.refundAmount = amount;
+      order.refundedAt = new Date();
+      order.refundMethod = "Wallet";
+
+      await order.save({ session });
+
+      refundedAmount = amount;
+      refundedOrder = order;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Refund successfully credited to customer wallet",
+      refundedAmount,
+      order: refundedOrder,
+    });
+  } catch (error) {
+    console.error("CREDIT RETURN REFUND ERROR:", error);
+
+    const errors = {
+      RETURN_NOT_COLLECTED: {
+        status: 400,
+        message: "Product must be collected before issuing a refund",
+      },
+      ORDER_NOT_PAID: {
+        status: 400,
+        message: "Only paid orders can receive a wallet refund",
+      },
+      INVALID_REFUND_AMOUNT: {
+        status: 400,
+        message: "Invalid refund amount",
+      },
+      CUSTOMER_NOT_FOUND: {
+        status: 404,
+        message: "Customer not found",
+      },
+    };
+
+    const knownError = errors[error.message];
+
+    return res.status(knownError?.status || 500).json({
+      success: false,
+      message: knownError?.message || "Failed to credit wallet refund",
+    });
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 };

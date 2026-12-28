@@ -131,48 +131,85 @@ export const sendMessage = async (req, res) => {
       });
     }
 
-    // Get previous conversation history for AI
+    // GET PREVIOUS CONVERSATION HISTORY
     const previousMessages = chat.messages.slice(-10).map((item) => ({
       role: item.role,
       content: item.content,
     }));
 
-    // Search products using only the latest user message
-    const recommendation = await getRelevantProducts(userMessage);
+    // GET RECENT CUSTOMER MESSAGES FOR PRODUCT SEARCH
+    const previousUserMessages = previousMessages
+      .filter((item) => item.role === "user")
+      .slice(-5)
+      .map((item) => item.content);
+
+    // COMBINE PREVIOUS REQUESTS WITH LATEST MESSAGE
+    const productSearchContext = [
+      ...previousUserMessages,
+      userMessage,
+    ].join(" ");
+
+    // SEARCH THE AVAILABLE PRODUCT CATALOGUE
+    const recommendation = await getRelevantProducts(
+      productSearchContext
+    );
 
     const matchedProducts = recommendation.products || [];
 
     console.log("AI PRODUCT SEARCH:", {
-      searchMessage: userMessage,
+      latestMessage: userMessage,
+      searchContext: productSearchContext,
       categories: recommendation.categories,
       budget: recommendation.budget,
       matchedProducts: matchedProducts.length,
-      matchedProductNames: matchedProducts.map((product) => product.name),
     });
 
-    // Generate AI response using conversation history
-    const reply = await askAI(
+    // GENERATE STRUCTURED AI RESPONSE
+    const aiResponse = await askAI(
       userMessage,
       matchedProducts,
       previousMessages
     );
 
-    // Save customer message
+    const reply = aiResponse.reply;
+
+    // GET ONLY THE PRODUCTS SELECTED BY AI
+    const selectedProductIds = aiResponse.selectedProductIds || [];
+
+    const productMap = new Map(
+      matchedProducts.map((product) => [
+        String(product._id || product.id),
+        product,
+      ])
+    );
+
+    const selectedProducts = selectedProductIds
+      .map((productId) => productMap.get(String(productId)))
+      .filter(Boolean);
+
+    console.log("AI SELECTED PRODUCTS:", {
+      selectedCount: selectedProducts.length,
+      selectedProductNames: selectedProducts.map(
+        (product) => product.name
+      ),
+    });
+
+    // SAVE CUSTOMER MESSAGE
     chat.messages.push({
       role: "user",
       content: userMessage,
       createdAt: new Date(),
     });
 
-    // Save assistant response and recommended products
+    // SAVE ONLY SELECTED PRODUCTS WITH ASSISTANT RESPONSE
     chat.messages.push({
       role: "assistant",
       content: reply,
-      products: matchedProducts,
+      products: selectedProducts,
       createdAt: new Date(),
     });
 
-    // Generate chat title from first customer message
+    // GENERATE CHAT TITLE FROM FIRST CUSTOMER MESSAGE
     if (!chat.title || chat.title === "New Chat") {
       chat.title =
         userMessage.length > 40
@@ -187,12 +224,14 @@ export const sendMessage = async (req, res) => {
       message: "Message sent successfully",
       reply,
       chat,
-      products: matchedProducts,
+      products: selectedProducts,
     });
   } catch (error) {
     console.error("AI CHAT ERROR:", error.message);
-
-    console.error("AI PROVIDER ERROR:", error.response?.data || error.stack);
+    console.error(
+      "AI PROVIDER ERROR:",
+      error.response?.data || error.stack
+    );
 
     return res.status(500).json({
       success: false,

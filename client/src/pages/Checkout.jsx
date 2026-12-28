@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Tag } from "lucide-react";
+import { Tag, Wallet, CreditCard } from "lucide-react";
 import { getCart } from "../services/cartService";
 import {
   getAddresses,
@@ -8,11 +8,13 @@ import {
   deleteAddress,
 } from "../services/addressService";
 import { createOrder } from "../services/orderService";
+import { getMyWallet } from "../services/profileService";
 
 const Checkout = () => {
   const [cart, setCart] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState("");
+  const [walletBalance, setWalletBalance] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -45,6 +47,15 @@ const Checkout = () => {
           setSelectedAddress(addressResult.addresses[0]._id);
         } else {
           setShowForm(true);
+        }
+
+        // Fetch customer wallet balance
+        try {
+          const walletResult = await getMyWallet();
+          setWalletBalance(walletResult.walletBalance || 0);
+        } catch (walletError) {
+          console.error("Failed to fetch wallet:", walletError);
+          setWalletBalance(0);
         }
       } catch (error) {
         console.log(error);
@@ -84,6 +95,15 @@ const Checkout = () => {
   );
 
   const totalSavings = originalTotal - total;
+
+  // Calculate wallet and remaining payment amounts
+  const walletApplied = Math.min(walletBalance, total);
+  const remainingAmount = Math.max(0, total - walletApplied);
+
+  const formatPrice = (amount) =>
+    `₹${amount.toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    })}`;
 
   const handleChange = (e) => {
     setAddress({
@@ -135,7 +155,7 @@ const Checkout = () => {
       if (result.addresses.length === 0) {
         setShowForm(true);
       }
-    } catch  {
+    } catch {
       alert("Failed to delete address");
     }
   };
@@ -149,10 +169,14 @@ const Checkout = () => {
     try {
       setPaymentLoading(true);
 
+      // Backend will calculate and apply the wallet amount securely.
       const result = await createOrder(selectedAddress);
 
       if (result.success && result.checkoutUrl) {
         window.location.href = result.checkoutUrl;
+      } else if (result.success && result.order) {
+        // Full wallet payment: no Stripe redirect required.
+        window.location.href = "/orders";
       } else {
         alert(result.message || "Unable to start payment");
       }
@@ -245,7 +269,6 @@ const Checkout = () => {
               </div>
             ))}
 
-            {/* Add New Address Button */}
             {!showForm && (
               <button
                 type="button"
@@ -360,28 +383,63 @@ const Checkout = () => {
 
             {/* Payment Method */}
             {!showForm && (
-              <div className="border-t border-gray-700 pt-5">
-                <h2 className="mb-4 text-xl font-semibold">
-                  Payment Method
-                </h2>
+              <div className="space-y-4 border-t border-gray-700 pt-5">
+                <h2 className="text-xl font-semibold">Payment Method</h2>
 
-                <div className="rounded-lg border border-blue-500 bg-blue-500/5 p-4">
+                {/* Wallet */}
+                <div className="rounded-lg border border-green-500/50 bg-green-500/5 p-4">
                   <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      checked
-                      readOnly
-                      className="accent-blue-500"
-                    />
+                    <Wallet className="text-green-400" size={24} />
 
-                    <div>
-                      <p className="font-semibold">Credit / Debit Card</p>
+                    <div className="flex-1">
+                      <p className="font-semibold">NEXCORE Wallet</p>
                       <p className="text-sm text-gray-400">
-                        Secure payment powered by Stripe
+                        Available balance: {formatPrice(walletBalance)}
                       </p>
                     </div>
+
+                    <span className="font-semibold text-green-400">
+                      − {formatPrice(walletApplied)}
+                    </span>
                   </div>
+
+                  <p className="mt-3 text-sm text-gray-400">
+                    {walletApplied > 0
+                      ? "Your available wallet balance will be applied automatically."
+                      : "No wallet balance available for this order."}
+                  </p>
                 </div>
+
+                {/* Remaining Stripe Payment */}
+                {remainingAmount > 0 && (
+                  <div className="rounded-lg border border-blue-500 bg-blue-500/5 p-4">
+                    <div className="flex items-center gap-3">
+                      <CreditCard className="text-blue-400" size={24} />
+
+                      <div className="flex-1">
+                        <p className="font-semibold">Credit / Debit Card</p>
+                        <p className="text-sm text-gray-400">
+                          Remaining amount through Stripe
+                        </p>
+                      </div>
+
+                      <span className="font-semibold text-blue-400">
+                        {formatPrice(remainingAmount)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {remainingAmount === 0 && walletApplied > 0 && (
+                  <div className="rounded-lg border border-green-500 bg-green-500/5 p-4">
+                    <p className="font-semibold text-green-400">
+                      Your wallet covers the entire order!
+                    </p>
+                    <p className="mt-1 text-sm text-gray-400">
+                      No additional card payment is required.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
@@ -394,8 +452,10 @@ const Checkout = () => {
                 className="w-full rounded-lg bg-blue-600 py-3 font-semibold hover:bg-blue-700 disabled:opacity-50"
               >
                 {paymentLoading
-                  ? "Redirecting to Payment..."
-                  : "Continue to Payment"}
+                  ? "Processing Order..."
+                  : remainingAmount === 0
+                    ? "Place Order"
+                    : "Continue to Payment"}
               </button>
             )}
           </div>
@@ -429,11 +489,11 @@ const Checkout = () => {
                       {product.isDiscountActive && (
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-green-400">
-                            ₹{sellingPrice.toLocaleString("en-IN")}
+                            {formatPrice(sellingPrice)}
                           </span>
 
                           <span className="text-xs text-gray-500 line-through">
-                            ₹{product.price.toLocaleString("en-IN")}
+                            {formatPrice(product.price)}
                           </span>
 
                           <span className="text-xs font-semibold text-red-400">
@@ -445,7 +505,7 @@ const Checkout = () => {
 
                     <div className="text-right">
                       <p className="text-sm font-semibold">
-                        ₹{(sellingPrice * item.quantity).toLocaleString("en-IN")}
+                        {formatPrice(sellingPrice * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -456,7 +516,7 @@ const Checkout = () => {
             <div className="mt-6 space-y-3 border-t border-gray-700 pt-4">
               <div className="flex justify-between text-sm text-gray-400">
                 <span>Original Price</span>
-                <span>₹{originalTotal.toLocaleString("en-IN")}</span>
+                <span>{formatPrice(originalTotal)}</span>
               </div>
 
               {totalSavings > 0 && (
@@ -466,23 +526,37 @@ const Checkout = () => {
                     Discount Savings
                   </span>
 
-                  <span>
-                    - ₹{totalSavings.toLocaleString("en-IN")}
-                  </span>
+                  <span>- {formatPrice(totalSavings)}</span>
                 </div>
               )}
 
               <div className="flex justify-between border-t border-gray-700 pt-4">
-                <span className="font-semibold">Total</span>
+                <span className="font-semibold">Order Total</span>
 
                 <span className="text-xl font-bold text-blue-400">
-                  ₹{total.toLocaleString("en-IN")}
+                  {formatPrice(total)}
+                </span>
+              </div>
+
+              {walletApplied > 0 && (
+                <div className="flex justify-between text-sm text-green-400">
+                  <span>Wallet Applied</span>
+                  <span>- {formatPrice(walletApplied)}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between border-t border-gray-700 pt-4">
+                <span className="font-semibold">Amount to Pay</span>
+
+                <span className="text-xl font-bold text-white">
+                  {formatPrice(remainingAmount)}
                 </span>
               </div>
             </div>
 
             <p className="mt-4 text-xs text-gray-500">
-              Final payment amount is calculated securely by the server.
+              Final payment and wallet deduction are calculated securely by
+              the server.
             </p>
           </div>
         </div>

@@ -18,6 +18,8 @@ import {
   getAllReturnRequests,
   approveReturnRequest,
   rejectReturnRequest,
+  confirmReturnCollection,
+  creditReturnRefund,
 } from "../controllers/admin/adminOrderController.js";
 
 import {
@@ -54,6 +56,8 @@ router.get("/users", getAllCustomers);
 router.get("/returns", getAllReturnRequests);
 router.put("/returns/:orderId/approve", approveReturnRequest);
 router.put("/returns/:orderId/reject", rejectReturnRequest);
+router.put("/returns/:orderId/collect", confirmReturnCollection);
+router.put("/returns/:orderId/refund", creditReturnRefund);
 
 // BANNER MANAGEMENT
 router.get("/banners", getAllBanners);
