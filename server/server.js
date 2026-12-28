@@ -18,12 +18,21 @@ import wishlistRoutes from "./routes/wishlistRoutes.js";
 import bannerRoutes from "./routes/bannerRoutes.js";
 import pcBuilderRoutes from "./routes/pcBuilderRoutes.js";
 
-
 dotenv.config();
 
 const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL }));
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  "http://localhost:4173",
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  })
+);
 
 app.use(
   "/api/v1/orders/webhook",
@@ -44,7 +53,6 @@ app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/wishlist", wishlistRoutes);
 app.use("/api/v1/banners", bannerRoutes);
 app.use("/api/v1/pc-builder", pcBuilderRoutes);
-
 
 app.use("/uploads", express.static("uploads"));
 

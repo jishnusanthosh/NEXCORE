@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   ShoppingCart,
   Heart,
@@ -161,7 +162,7 @@ const Navbar = () => {
           {/* Right Action Icons */}
           <div className="flex items-center gap-3 flex-shrink-0">
 
-            {/* Wishlist */}
+            {/* Wishlist - Only visible after login */}
             {user && (
               <Link
                 to="/wishlist"
@@ -173,21 +174,23 @@ const Navbar = () => {
               </Link>
             )}
 
-            {/* Shopping Cart */}
-            <Link
-              to="/cart"
-              onClick={closeMobileMenu}
-              className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
-              title="Cart"
-            >
-              <ShoppingCart className="w-5 h-5" />
+            {/* Shopping Cart - Only visible after login */}
+            {user && (
+              <Link
+                to="/cart"
+                onClick={closeMobileMenu}
+                className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
+                title="Cart"
+              >
+                <ShoppingCart className="w-5 h-5" />
 
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 flex items-center justify-center rounded-full bg-blue-500 text-white text-[10px] font-bold">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 flex items-center justify-center rounded-full bg-blue-500 text-white text-[10px] font-bold">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {/* Desktop Authentication */}
             {user ? (
@@ -299,6 +302,20 @@ const Navbar = () => {
             {user ? (
               <>
                 <div className="border-t border-[#263244] my-3" />
+
+                <Link
+                  to="/cart"
+                  onClick={closeMobileMenu}
+                  className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:text-blue-400 hover:bg-[#111827] transition-all"
+                >
+                  <ShoppingCart className="w-5 h-5" />
+                  Cart
+                  {cartCount > 0 && (
+                    <span className="ml-auto px-2 py-1 rounded-full bg-blue-500 text-white text-xs font-bold">
+                      {cartCount}
+                    </span>
+                  )}
+                </Link>
 
                 <Link
                   to="/wishlist"
