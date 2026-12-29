@@ -31,13 +31,13 @@ const Home = () => {
             <span>Next-Generation Custom PC Architecture</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-heading font-extrabold text-white tracking-tight leading-tight max-w-5xl">
-            FORGE YOUR ULTIMATE
-            <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon-cyan via-electric-400 to-blue-500">
-              GAMING BATTLESTATION
-            </span>
-          </h1>
+         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-heading font-extrabold text-white tracking-tight leading-tight max-w-5xl">
+  FORGE YOUR ULTIMATE
+  <br />
+  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0B1F45] via-[#1D4ED8] to-[#0EA5E9]">
+  GAMING BATTLESTATION
+</span>
+</h1>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
 
