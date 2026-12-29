@@ -7,7 +7,6 @@ import {
   Heart,
   Package,
   User,
-  ChevronDown,
   LogOut,
   Menu,
   X,
@@ -19,10 +18,13 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const [user, setUser] = useState(() => {
+    const token = localStorage.getItem("token");
     const savedUser = localStorage.getItem("user");
 
+    if (!token || !savedUser) return null;
+
     try {
-      return savedUser ? JSON.parse(savedUser) : null;
+      return JSON.parse(savedUser);
     } catch {
       return null;
     }
@@ -31,16 +33,26 @@ const Navbar = () => {
   const [cartCount, setCartCount] = useState(0);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  const isLoggedIn = Boolean(user && localStorage.getItem("token"));
+
   useEffect(() => {
     let ignore = false;
 
     const updateUser = () => {
+      const token = localStorage.getItem("token");
       const savedUser = localStorage.getItem("user");
 
+      if (!token || !savedUser) {
+        setUser(null);
+        setCartCount(0);
+        return;
+      }
+
       try {
-        setUser(savedUser ? JSON.parse(savedUser) : null);
+        setUser(JSON.parse(savedUser));
       } catch {
         setUser(null);
+        setCartCount(0);
       }
     };
 
@@ -55,13 +67,19 @@ const Navbar = () => {
 
         if (ignore) return;
 
-        const count = result.cart.items.reduce(
+        const items = result?.cart?.items || [];
+
+        const count = items.reduce(
           (total, item) => total + item.quantity,
           0
         );
 
         setCartCount(count);
       } catch (error) {
+        if (!ignore) {
+          setCartCount(0);
+        }
+
         console.log("Cart error:", error);
       }
     };
@@ -71,19 +89,17 @@ const Navbar = () => {
       loadCart();
     };
 
-    const handleCartUpdate = () => {
-      loadCart();
-    };
-
     window.addEventListener("authUpdated", handleAuthUpdate);
-    window.addEventListener("cartUpdated", handleCartUpdate);
+    window.addEventListener("cartUpdated", loadCart);
 
+    updateUser();
     loadCart();
 
     return () => {
       ignore = true;
+
       window.removeEventListener("authUpdated", handleAuthUpdate);
-      window.removeEventListener("cartUpdated", handleCartUpdate);
+      window.removeEventListener("cartUpdated", loadCart);
     };
   }, []);
 
@@ -97,7 +113,7 @@ const Navbar = () => {
 
     setUser(null);
     setCartCount(0);
-    setIsMobileMenuOpen(false);
+    closeMobileMenu();
 
     window.dispatchEvent(new Event("authUpdated"));
 
@@ -117,16 +133,15 @@ const Navbar = () => {
             onClick={closeMobileMenu}
             className="flex items-center gap-3 group flex-shrink-0"
           >
-            <img
-              src="/favicon.svg"
-              alt="NEXCORE Logo"
-              className="w-11 h-11 rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
-            />
+          <img
+  src="/favicon.svg"
+  alt="NEXCORE Logo"
+  className="hidden lg:block w-11 h-11 rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
+/>
 
             <div>
               <span className="font-extrabold text-2xl tracking-wider text-white flex items-center">
-                NEX
-                <span className="text-blue-500">CORE</span>
+                NEX<span className="text-blue-500">CORE</span>
               </span>
 
               <span className="hidden sm:block text-[10px] tracking-widest uppercase text-[#6B7280] font-medium -mt-1">
@@ -159,27 +174,25 @@ const Navbar = () => {
             </Link>
           </nav>
 
-          {/* Right Action Icons */}
+          {/* Right Actions */}
           <div className="flex items-center gap-3 flex-shrink-0">
 
-            {/* Wishlist - Only visible after login */}
-            {user && (
+            {/* Wishlist - Desktop Only */}
+            {isLoggedIn && (
               <Link
                 to="/wishlist"
-                onClick={closeMobileMenu}
-                className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
+                className="hidden lg:block p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
                 title="Wishlist"
               >
                 <Heart className="w-5 h-5" />
               </Link>
             )}
 
-            {/* Shopping Cart - Only visible after login */}
-            {user && (
+            {/* Cart - Desktop Only */}
+            {isLoggedIn && (
               <Link
                 to="/cart"
-                onClick={closeMobileMenu}
-                className="relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
+                className="hidden lg:block relative p-2 text-[#9CA3AF] hover:text-blue-500 hover:bg-[#111827] rounded-lg transition-all duration-300"
                 title="Cart"
               >
                 <ShoppingCart className="w-5 h-5" />
@@ -193,12 +206,11 @@ const Navbar = () => {
             )}
 
             {/* Desktop Authentication */}
-            {user ? (
+            {isLoggedIn ? (
               <>
                 <Link
                   to="/orders"
                   className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg border border-[#374151] text-gray-300 hover:border-blue-500 hover:text-blue-400 transition-all duration-300"
-                  title="My Orders"
                 >
                   <Package className="w-4 h-4" />
                   <span className="text-xs font-semibold">My Orders</span>
@@ -213,10 +225,8 @@ const Navbar = () => {
                   </div>
 
                   <span className="text-sm font-medium text-white max-w-[100px] truncate">
-                    {user.name}
+                    {user.name || "My Profile"}
                   </span>
-
-                  <ChevronDown className="w-3.5 h-3.5 text-[#9CA3AF]" />
                 </Link>
 
                 <button
@@ -232,7 +242,7 @@ const Navbar = () => {
               <>
                 <Link
                   to="/login"
-                  className="hidden sm:flex items-center gap-2 p-1.5 rounded-lg border border-[#374151] bg-[#111827] hover:border-blue-500 hover:text-blue-500 transition-all duration-300 text-left"
+                  className="hidden sm:flex items-center gap-2 p-1.5 rounded-lg border border-[#374151] bg-[#111827] hover:border-blue-500 hover:text-blue-500 transition-all duration-300"
                 >
                   <div className="w-7 h-7 rounded-md border border-blue-500/50 bg-[#1F2937] flex items-center justify-center">
                     <User className="w-4 h-4 text-blue-500" />
@@ -241,8 +251,6 @@ const Navbar = () => {
                   <span className="text-xs font-medium text-[#E5E7EB]">
                     Sign In
                   </span>
-
-                  <ChevronDown className="w-3.5 h-3.5 text-[#9CA3AF]" />
                 </Link>
 
                 <Link
@@ -254,7 +262,7 @@ const Navbar = () => {
               </>
             )}
 
-            {/* Mobile Menu Toggle */}
+            {/* Mobile and Tablet Menu Toggle */}
             <button
               type="button"
               aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
@@ -271,7 +279,7 @@ const Navbar = () => {
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu */}
+        {/* Mobile and Tablet Menu */}
         {isMobileMenuOpen && (
           <div className="lg:hidden border-t border-[#263244] py-4 space-y-2">
 
@@ -299,7 +307,7 @@ const Navbar = () => {
               PC Builder
             </Link>
 
-            {user ? (
+            {isLoggedIn ? (
               <>
                 <div className="border-t border-[#263244] my-3" />
 
@@ -310,6 +318,7 @@ const Navbar = () => {
                 >
                   <ShoppingCart className="w-5 h-5" />
                   Cart
+
                   {cartCount > 0 && (
                     <span className="ml-auto px-2 py-1 rounded-full bg-blue-500 text-white text-xs font-bold">
                       {cartCount}

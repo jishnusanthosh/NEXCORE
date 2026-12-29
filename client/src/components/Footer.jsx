@@ -1,14 +1,27 @@
 
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Mail, MapPin, Phone, ArrowUpRight } from "lucide-react";
+import {
+  Mail,
+  MapPin,
+  Phone,
+  ArrowUpRight,
+  ChevronDown,
+} from "lucide-react";
 
 const Footer = () => {
+  const [quickLinksOpen, setQuickLinksOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+
+  const categories = ["CPU", "GPU", "RAM", "Motherboard", "Gaming Laptop"];
+
   return (
     <footer className="border-t border-[#263244] bg-[#080B12] text-gray-400">
-      <div className="mx-auto max-w-7xl px-6 py-14">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto max-w-7xl px-6 py-10 sm:py-14">
 
-          {/* Brand Section */}
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+
+          {/* BRAND SECTION */}
           <div>
             <Link to="/" className="mb-5 flex items-center gap-2">
               <span className="text-2xl font-bold tracking-wide text-white">
@@ -42,13 +55,29 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Quick Links */}
+          {/* QUICK LINKS */}
           <div>
-            <h3 className="mb-5 font-semibold text-white">
+            <button
+              type="button"
+              onClick={() => setQuickLinksOpen(!quickLinksOpen)}
+              aria-expanded={quickLinksOpen}
+              className="mb-5 flex w-full items-center justify-between font-semibold text-white lg:cursor-default"
+            >
               Quick Links
-            </h3>
 
-            <ul className="space-y-3 text-sm">
+              <ChevronDown
+                size={18}
+                className={`transition-transform duration-300 lg:hidden ${
+                  quickLinksOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <ul
+              className={`space-y-3 overflow-hidden text-sm ${
+                quickLinksOpen ? "block" : "hidden"
+              } lg:block`}
+            >
               <li>
                 <Link to="/" className="transition hover:text-blue-500">
                   Home
@@ -56,57 +85,62 @@ const Footer = () => {
               </li>
 
               <li>
-                <Link
-                  to="/catalogue"
-                  className="transition hover:text-blue-500"
-                >
+                <Link to="/catalogue" className="transition hover:text-blue-500">
                   Catalogue
                 </Link>
               </li>
 
               <li>
-                <Link
-                  to="/pc-builder"
-                  className="transition hover:text-blue-500"
-                >
+                <Link to="/pc-builder" className="transition hover:text-blue-500">
                   PC Builder
                 </Link>
               </li>
 
               <li>
-                <Link
-                  to="/ai-assistant"
-                  className="transition hover:text-blue-500"
-                >
+                <Link to="/ai-assistant" className="transition hover:text-blue-500">
                   AI Assistant
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Categories */}
+          {/* CATEGORIES */}
           <div>
-            <h3 className="mb-5 font-semibold text-white">
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(!categoriesOpen)}
+              aria-expanded={categoriesOpen}
+              className="mb-5 flex w-full items-center justify-between font-semibold text-white lg:cursor-default"
+            >
               Categories
-            </h3>
 
-            <ul className="space-y-3 text-sm">
-              {["CPU", "GPU", "RAM", "Motherboard", "Gaming Laptop"].map(
-                (category) => (
-                  <li key={category}>
-                    <Link
-                      to={`/catalogue?category=${encodeURIComponent(category)}`}
-                      className="transition hover:text-blue-500"
-                    >
-                      {category}
-                    </Link>
-                  </li>
-                )
-              )}
+              <ChevronDown
+                size={18}
+                className={`transition-transform duration-300 lg:hidden ${
+                  categoriesOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <ul
+              className={`space-y-3 overflow-hidden text-sm ${
+                categoriesOpen ? "block" : "hidden"
+              } lg:block`}
+            >
+              {categories.map((category) => (
+                <li key={category}>
+                  <Link
+                    to={`/catalogue?category=${encodeURIComponent(category)}`}
+                    className="transition hover:text-blue-500"
+                  >
+                    {category}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Contact */}
+          {/* CONTACT US - UNCHANGED */}
           <div>
             <h3 className="mb-5 font-semibold text-white">
               Contact Us
@@ -114,36 +148,27 @@ const Footer = () => {
 
             <ul className="space-y-4 text-sm">
               <li className="flex items-start gap-3">
-                <Mail
-                  size={18}
-                  className="mt-0.5 shrink-0 text-blue-500"
-                />
+                <Mail size={18} className="mt-0.5 shrink-0 text-blue-500" />
                 <span>support@nexcore.com</span>
               </li>
 
               <li className="flex items-start gap-3">
-                <Phone
-                  size={18}
-                  className="mt-0.5 shrink-0 text-blue-500"
-                />
+                <Phone size={18} className="mt-0.5 shrink-0 text-blue-500" />
                 <span>+91 98765 43210</span>
               </li>
 
               <li className="flex items-start gap-3">
-                <MapPin
-                  size={18}
-                  className="mt-0.5 shrink-0 text-blue-500"
-                />
+                <MapPin size={18} className="mt-0.5 shrink-0 text-blue-500" />
                 <span>Kerala, India</span>
               </li>
             </ul>
           </div>
+
         </div>
 
-        {/* Bottom Section */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#263244] pt-6 text-center text-sm sm:flex-row sm:text-left">
+        {/* BOTTOM SECTION */}
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#263244] pt-6 text-center text-sm sm:flex-row sm:text-left">
 
-          {/* Copyright and Developer Credit */}
           <div className="space-y-2">
             <p>
               © {new Date().getFullYear()} NEXCORE. All rights reserved.
@@ -157,7 +182,6 @@ const Footer = () => {
             </p>
           </div>
 
-          {/* Legal Links */}
           <div className="flex flex-wrap justify-center gap-5">
             <Link
               to="/privacy-policy"
@@ -181,6 +205,7 @@ const Footer = () => {
               <ArrowUpRight size={15} />
             </a>
           </div>
+
         </div>
       </div>
     </footer>
