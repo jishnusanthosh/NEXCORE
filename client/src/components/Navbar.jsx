@@ -89,8 +89,20 @@ const Navbar = () => {
       loadCart();
     };
 
+    const handleAuthExpired = () => {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+
+      setUser(null);
+      setCartCount(0);
+      setIsMobileMenuOpen(false);
+
+      navigate("/login");
+    };
+
     window.addEventListener("authUpdated", handleAuthUpdate);
     window.addEventListener("cartUpdated", loadCart);
+    window.addEventListener("authExpired", handleAuthExpired);
 
     updateUser();
     loadCart();
@@ -100,8 +112,9 @@ const Navbar = () => {
 
       window.removeEventListener("authUpdated", handleAuthUpdate);
       window.removeEventListener("cartUpdated", loadCart);
+      window.removeEventListener("authExpired", handleAuthExpired);
     };
-  }, []);
+  }, [navigate]);
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
@@ -133,11 +146,11 @@ const Navbar = () => {
             onClick={closeMobileMenu}
             className="flex items-center gap-3 group flex-shrink-0"
           >
-          <img
-  src="/favicon.svg"
-  alt="NEXCORE Logo"
-  className="hidden lg:block w-11 h-11 rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
-/>
+            <img
+              src="/favicon.svg"
+              alt="NEXCORE Logo"
+              className="hidden lg:block w-11 h-11 rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
+            />
 
             <div>
               <span className="font-extrabold text-2xl tracking-wider text-white flex items-center">
@@ -177,7 +190,7 @@ const Navbar = () => {
           {/* Right Actions */}
           <div className="flex items-center gap-3 flex-shrink-0">
 
-            {/* Wishlist - Desktop Only */}
+            {/* Wishlist */}
             {isLoggedIn && (
               <Link
                 to="/wishlist"
@@ -188,7 +201,7 @@ const Navbar = () => {
               </Link>
             )}
 
-            {/* Cart - Desktop Only */}
+            {/* Cart */}
             {isLoggedIn && (
               <Link
                 to="/cart"
