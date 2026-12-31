@@ -7,6 +7,7 @@ import AdminLayout from "../layouts/AdminLayout";
 
 import ProtectedRoute from "../components/protectedRoute";
 import AdminProtectedRoute from "../components/admin/AdminProtectedRoute";
+import VisitorTracker from "../components/VisitorTracker";
 
 // User Pages
 const Home = lazy(() => import("../pages/Home"));
@@ -51,51 +52,56 @@ const PageLoader = () => {
 
 function AppRoutes() {
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Routes>
-        {/* USER LAYOUT */}
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/verify-email" element={<OTPVerification />} />
-          <Route path="/product/:id" element={<ProductDetails />} />
-          <Route path="/catalogue" element={<Catalogue />} />
-          <Route path="/pc-builder" element={<PCBuilder />} />
+    <>
+      {/* Track all website visitors and page views */}
+      <VisitorTracker />
 
-          {/* PROTECTED USER ROUTES */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/wishlist" element={<Wishlist />} />
-            <Route path="/orders" element={<Orders />} />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          {/* USER LAYOUT */}
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/verify-email" element={<OTPVerification />} />
+            <Route path="/product/:id" element={<ProductDetails />} />
+            <Route path="/catalogue" element={<Catalogue />} />
+            <Route path="/pc-builder" element={<PCBuilder />} />
+
+            {/* PROTECTED USER ROUTES */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/orders" element={<Orders />} />
+            </Route>
+
+            {/* 404 PAGE */}
+            <Route path="*" element={<NotFound />} />
           </Route>
 
-          {/* 404 PAGE */}
-          <Route path="*" element={<NotFound />} />
-        </Route>
-
-        {/* ADMIN LOGIN */}
-        <Route element={<MainLayout />}>
-          <Route path="/admin/login" element={<AdminLogin />} />
-        </Route>
-
-        {/* ADMIN PROTECTED ROUTES */}
-        <Route element={<AdminProtectedRoute />}>
-          <Route element={<AdminLayout />}>
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/products" element={<AdminProducts />} />
-            <Route path="/admin/banners" element={<AdminBanners />} />
-            <Route path="/admin/orders" element={<AdminOrders />} />
-            <Route path="/admin/payments" element={<AdminPayments />} />
-            <Route path="/admin/customers" element={<AdminCustomers />} />
-            <Route path="/admin/analytics" element={<AdminAnalytics />} />
-            <Route path="/admin/returns" element={<AdminReturns />} />
+          {/* ADMIN LOGIN */}
+          <Route element={<MainLayout />}>
+            <Route path="/admin/login" element={<AdminLogin />} />
           </Route>
-        </Route>
-      </Routes>
-    </Suspense>
+
+          {/* ADMIN PROTECTED ROUTES */}
+          <Route element={<AdminProtectedRoute />}>
+            <Route element={<AdminLayout />}>
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/products" element={<AdminProducts />} />
+              <Route path="/admin/banners" element={<AdminBanners />} />
+              <Route path="/admin/orders" element={<AdminOrders />} />
+              <Route path="/admin/payments" element={<AdminPayments />} />
+              <Route path="/admin/customers" element={<AdminCustomers />} />
+              <Route path="/admin/analytics" element={<AdminAnalytics />} />
+              <Route path="/admin/returns" element={<AdminReturns />} />
+            </Route>
+          </Route>
+        </Routes>
+      </Suspense>
+    </>
   );
 }
 

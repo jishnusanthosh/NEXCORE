@@ -17,6 +17,7 @@ import profileRoutes from "./routes/profileRoutes.js";
 import wishlistRoutes from "./routes/wishlistRoutes.js";
 import bannerRoutes from "./routes/bannerRoutes.js";
 import pcBuilderRoutes from "./routes/pcBuilderRoutes.js";
+import visitorRoutes from "./routes/visitorRoutes.js";
 
 dotenv.config();
 
@@ -53,6 +54,7 @@ app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/wishlist", wishlistRoutes);
 app.use("/api/v1/banners", bannerRoutes);
 app.use("/api/v1/pc-builder", pcBuilderRoutes);
+app.use("/api/v1/visitors", visitorRoutes);
 
 app.use("/uploads", express.static("uploads"));
 

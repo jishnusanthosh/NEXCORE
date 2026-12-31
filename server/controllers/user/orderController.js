@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Order from "../../models/Order.js";
 import Cart from "../../models/Cart.js";
 import User from "../../models/User.js";
+import Product from "../../models/Products.js";
 import stripe from "../../config/stripe.js";
 
 // Calculate the actual selling price of a product
@@ -48,7 +49,7 @@ const getProductSellingPrice = (product) => {
   };
 };
 
-// Restore wallet money when Stripe payment fails or expires
+// Restore stock and wallet when Stripe payment fails or expires
 const restoreWalletForFailedOrder = async (orderId) => {
   const session = await mongoose.startSession();
 
@@ -64,6 +65,38 @@ const restoreWalletForFailedOrder = async (orderId) => {
         return;
       }
 
+      // Restore Product Stock
+      if (order.stockDeducted && !order.stockRestored) {
+        const stockMap = new Map();
+
+        for (const item of order.items) {
+          const productId = item.product.toString();
+
+          stockMap.set(
+            productId,
+            (stockMap.get(productId) || 0) + item.quantity
+          );
+        }
+
+        for (const [productId, quantity] of stockMap) {
+          const result = await Product.updateOne(
+            { _id: productId },
+            { $inc: { stock: quantity } },
+            { session }
+          );
+
+          if (result.matchedCount !== 1) {
+            throw new Error(
+              `Product ${productId} not found while restoring stock`
+            );
+          }
+        }
+
+        order.stockRestored = true;
+        order.stockRestoredAt = new Date();
+      }
+
+      // Restore Wallet Balance
       if (
         order.walletAmount > 0 &&
         order.walletDeducted &&
@@ -117,7 +150,7 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    // Create order and deduct wallet in one database transaction
+    // Create order, reserve stock and deduct wallet in one transaction
     await dbSession.withTransaction(async () => {
       // Get Customer Cart
       const cart = await Cart.findOne({
@@ -210,6 +243,43 @@ export const createOrder = async (req, res) => {
         paymentMethod = "Wallet";
       }
 
+      // Group quantities if the same product appears more than once
+      const stockMap = new Map();
+
+      for (const item of orderItems) {
+        const productId = item.product.toString();
+
+        stockMap.set(
+          productId,
+          (stockMap.get(productId) || 0) + item.quantity
+        );
+      }
+
+      // Deduct Product Stock Atomically
+      for (const [productId, quantity] of stockMap) {
+        const updatedProduct = await Product.updateOne(
+          {
+            _id: productId,
+            isActive: true,
+            stock: { $gte: quantity },
+          },
+          {
+            $inc: {
+              stock: -quantity,
+            },
+          },
+          {
+            session: dbSession,
+          }
+        );
+
+        if (updatedProduct.matchedCount !== 1) {
+          throw new Error(
+            "A product is unavailable or out of stock"
+          );
+        }
+      }
+
       // Create Order
       const createdOrders = await Order.create(
         [
@@ -231,6 +301,9 @@ export const createOrder = async (req, res) => {
             walletDeducted: walletAmount > 0,
             walletDeductedAt:
               walletAmount > 0 ? new Date() : null,
+            stockDeducted: true,
+            stockDeductedAt: new Date(),
+            stockRestored: false,
             paymentMethod,
             paymentStatus:
               stripeAmount === 0 ? "Paid" : "Pending",
@@ -284,9 +357,6 @@ export const createOrder = async (req, res) => {
       }
     });
 
-    // Release MongoDB Session
-    await dbSession.endSession();
-
     // Full Wallet Payment Response
     if (stripeAmount === 0) {
       return res.status(200).json({
@@ -313,7 +383,7 @@ export const createOrder = async (req, res) => {
       },
     });
 
-    // Create Stripe Checkout Session for Remaining Amount Only
+    // Create Stripe Checkout Session
     const checkoutSession = await stripe.checkout.sessions.create({
       customer: stripeCustomer.id,
       mode: "payment",
@@ -361,13 +431,13 @@ export const createOrder = async (req, res) => {
   } catch (error) {
     console.error("Checkout Error:", error);
 
-    // Restore wallet if Stripe Checkout could not be created
+    // Restore wallet and stock if Stripe Checkout could not be created
     if (order && stripeAmount > 0) {
       try {
         await restoreWalletForFailedOrder(order._id);
       } catch (restoreError) {
         console.error(
-          "Wallet restoration error:",
+          "Order restoration error:",
           restoreError
         );
       }
@@ -449,6 +519,10 @@ export const stripeWebhook = async (req, res) => {
             throw new Error("Stripe payment amount mismatch");
           }
 
+          if (order.paymentStatus === "Failed") {
+            throw new Error("This order has already failed");
+          }
+
           order.paymentStatus = "Paid";
           order.stripePaymentIntentId =
             stripeSession.payment_intent;
@@ -468,7 +542,7 @@ export const stripeWebhook = async (req, res) => {
       }
     }
 
-    // Restore Wallet When Stripe Session Expires
+    // Restore Stock and Wallet When Stripe Session Expires
     if (event.type === "checkout.session.expired") {
       const stripeSession = event.data.object;
 
@@ -478,13 +552,13 @@ export const stripeWebhook = async (req, res) => {
         );
 
         console.log(
-          "Expired checkout. Wallet restored:",
+          "Expired checkout. Order restored:",
           stripeSession.metadata.orderId
         );
       }
     }
 
-    // Restore Wallet When Stripe Payment Fails
+    // Restore Stock and Wallet When Stripe Payment Fails
     if (event.type === "checkout.session.async_payment_failed") {
       const stripeSession = event.data.object;
 

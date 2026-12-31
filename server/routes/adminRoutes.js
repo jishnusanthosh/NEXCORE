@@ -5,6 +5,10 @@ import upload from "../middleware/uploadMiddleware.js";
 import bannerUpload from "../middleware/bannerUploadMiddleware.js";
 
 import {
+  getDashboardAnalytics,
+} from "../controllers/admin/adminDashboardController.js";
+
+import {
   getAllProducts,
   addProduct,
   updateProduct,
@@ -65,5 +69,8 @@ router.post("/banners", bannerUpload.single("image"), createBanner);
 router.put("/banners/:id", bannerUpload.single("image"), updateBanner);
 router.patch("/banners/:id/status", updateBannerStatus);
 router.delete("/banners/:id", deleteBanner);
+
+// DASHBOARD ANALYTICS
+router.get("/dashboard/analytics", getDashboardAnalytics);
 
 export default router;

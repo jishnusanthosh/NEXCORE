@@ -101,6 +101,27 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Stock Tracking
+    stockDeducted: {
+      type: Boolean,
+      default: false,
+    },
+
+    stockRestored: {
+      type: Boolean,
+      default: false,
+    },
+
+    stockDeductedAt: {
+      type: Date,
+      default: null,
+    },
+
+    stockRestoredAt: {
+      type: Date,
+      default: null,
+    },
+
     paymentStatus: {
       type: String,
       enum: ["Pending", "Paid", "Failed", "Refunded"],
