@@ -33,22 +33,34 @@ API.interceptors.response.use(
 
     const isAuthRequest =
       requestUrl.includes("/auth/login") ||
-      requestUrl.includes("/auth/register");
+      requestUrl.includes("/auth/register") ||
+      requestUrl.includes("/auth/verify-email") ||
+      requestUrl.includes("/auth/resend-otp");
 
-    // HANDLE BLOCKED CUSTOMER WITH AN ACTIVE SESSION
+    const backendMessage =
+      responseData?.message ||
+      responseData?.error ||
+      "";
+
+    const isBlocked =
+      responseData?.blocked === true ||
+      responseData?.isBlocked === true ||
+      responseData?.code === "USER_BLOCKED" ||
+      backendMessage.toLowerCase().includes("blocked");
+
+    // FORCE LOGOUT WHEN ADMIN BLOCKS CUSTOMER
     if (
       status === 403 &&
-      responseData?.blocked === true &&
+      isBlocked &&
       localStorage.getItem("token") &&
       !isAuthRequest
     ) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
 
-      sessionStorage.setItem(
-        "authMessage",
-        responseData.message ||
-          "Your account has been blocked. Please contact our support team for assistance."
+      showError(
+        backendMessage ||
+          "Your account has been blocked. Please contact support."
       );
 
       window.dispatchEvent(new Event("authExpired"));
@@ -65,17 +77,16 @@ API.interceptors.response.use(
       localStorage.removeItem("token");
       localStorage.removeItem("user");
 
-      window.dispatchEvent(new Event("authExpired"));
-
       showError("Your session has expired. Please login again.");
+
+      window.dispatchEvent(new Event("authExpired"));
 
       return Promise.reject(error);
     }
 
-    // GET BACKEND ERROR MESSAGE
+    // HANDLE OTHER API ERRORS
     const errorMessage =
-      responseData?.message ||
-      responseData?.error ||
+      backendMessage ||
       error.message ||
       "Something went wrong. Please try again.";
 

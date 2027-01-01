@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   User,
@@ -12,6 +12,7 @@ import {
   Wallet,
   ArrowDownLeft,
   Clock,
+  Plus,
 } from "lucide-react";
 
 import {
@@ -19,6 +20,8 @@ import {
   updateMyProfile,
   getMyWallet,
 } from "../services/profileService";
+
+import { showSuccess, showError, showWarning } from "../services/toastService";
 
 const Profile = () => {
   const [user, setUser] = useState(null);
@@ -33,10 +36,6 @@ const Profile = () => {
   });
 
   const [walletLoading, setWalletLoading] = useState(true);
-  const [walletError, setWalletError] = useState("");
-
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -46,9 +45,7 @@ const Profile = () => {
         setUser(result.user);
         setName(result.user.name);
       } catch (error) {
-        setError(
-          error.response?.data?.message || "Failed to load profile"
-        );
+        showError(error.response?.data?.message || "Failed to load profile.");
       } finally {
         setLoading(false);
       }
@@ -63,9 +60,7 @@ const Profile = () => {
           transactions: result.transactions || [],
         });
       } catch (error) {
-        setWalletError(
-          error.response?.data?.message || "Failed to load wallet"
-        );
+        showError(error.response?.data?.message || "Failed to load wallet.");
       } finally {
         setWalletLoading(false);
       }
@@ -78,17 +73,19 @@ const Profile = () => {
   const handleUpdate = async (e) => {
     e.preventDefault();
 
+    if (name.trim().length < 3) {
+      showWarning("Name must contain at least 3 characters.");
+      return;
+    }
+
     try {
       setSaving(true);
-      setError("");
-      setMessage("");
 
-      const result = await updateMyProfile(name);
+      const result = await updateMyProfile(name.trim());
 
       setUser(result.user);
       setName(result.user.name);
       setIsEditing(false);
-      setMessage("Profile updated successfully!");
 
       const savedUser = JSON.parse(
         localStorage.getItem("user") || "{}"
@@ -103,9 +100,11 @@ const Profile = () => {
       );
 
       window.dispatchEvent(new Event("userUpdated"));
+
+      showSuccess("Profile updated successfully.");
     } catch (error) {
-      setError(
-        error.response?.data?.message || "Failed to update profile"
+      showError(
+        error.response?.data?.message || "Failed to update profile."
       );
     } finally {
       setSaving(false);
@@ -146,9 +145,9 @@ const Profile = () => {
   if (!user) {
     return (
       <div className="min-h-screen bg-[#080B12] flex flex-col items-center justify-center text-white">
-        <p>{error || "Unable to load profile"}</p>
+        <p>Unable to load profile.</p>
 
-        <Link to="/" className="mt-4 text-cyan-400">
+        <Link to="/" className="mt-4 text-blue-400">
           Back to Home
         </Link>
       </div>
@@ -158,10 +157,9 @@ const Profile = () => {
   return (
     <div className="min-h-screen bg-[#080B12] text-white px-4 py-12">
       <div className="max-w-5xl mx-auto">
-
         {/* PAGE HEADER */}
         <div className="mb-10">
-          <p className="text-cyan-400 text-sm font-semibold tracking-widest uppercase">
+          <p className="text-blue-400 text-sm font-semibold tracking-widest uppercase">
             My Account
           </p>
 
@@ -174,24 +172,10 @@ const Profile = () => {
           </p>
         </div>
 
-        {error && (
-          <div className="mb-5 p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="mb-5 p-4 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400">
-            {message}
-          </div>
-        )}
-
         {/* PROFILE AND QUICK LINKS */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
           {/* PROFILE INFORMATION */}
           <div className="md:col-span-2 bg-[#111827] border border-gray-800 rounded-2xl p-6">
-
             <div className="flex items-center justify-between mb-8">
               <div>
                 <h2 className="text-xl font-semibold">
@@ -205,12 +189,12 @@ const Profile = () => {
 
               {!isEditing && (
                 <button
+                  type="button"
                   onClick={() => {
                     setName(user.name);
                     setIsEditing(true);
-                    setMessage("");
                   }}
-                  className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300"
+                  className="flex items-center gap-2 text-blue-400 hover:text-blue-300"
                 >
                   <Edit size={17} />
                   Edit
@@ -220,7 +204,6 @@ const Profile = () => {
 
             {isEditing ? (
               <form onSubmit={handleUpdate} className="space-y-5">
-
                 <div>
                   <label className="block text-sm text-gray-400 mb-2">
                     Full Name
@@ -231,8 +214,9 @@ const Profile = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     minLength={3}
+                    maxLength={100}
                     required
-                    className="w-full bg-[#080B12] border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-cyan-400"
+                    className="w-full bg-[#080B12] border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -253,7 +237,7 @@ const Profile = () => {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50"
+                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50"
                   >
                     <Save size={17} />
                     {saving ? "Saving..." : "Save Changes"}
@@ -264,7 +248,6 @@ const Profile = () => {
                     onClick={() => {
                       setName(user.name);
                       setIsEditing(false);
-                      setError("");
                     }}
                     className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 px-5 py-2.5 rounded-lg"
                   >
@@ -275,23 +258,19 @@ const Profile = () => {
               </form>
             ) : (
               <div className="space-y-6">
-
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400">
+                  <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
                     <User size={22} />
                   </div>
 
                   <div>
-                    <p className="text-gray-400 text-sm">
-                      Full Name
-                    </p>
-
+                    <p className="text-gray-400 text-sm">Full Name</p>
                     <p className="font-medium">{user.name}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400">
+                  <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
                     <Mail size={22} />
                   </div>
 
@@ -299,37 +278,35 @@ const Profile = () => {
                     <p className="text-gray-400 text-sm">
                       Email Address
                     </p>
-
                     <p className="font-medium">{user.email}</p>
                   </div>
                 </div>
-
               </div>
             )}
           </div>
 
           {/* QUICK LINKS */}
           <div className="space-y-6">
-
             <Link
               to="/orders"
-              className="block bg-[#111827] border border-gray-800 rounded-2xl p-6 hover:border-cyan-500/50 transition"
+              className="block bg-[#111827] border border-gray-800 rounded-2xl p-6 hover:border-blue-500/50 transition"
             >
-              <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400 mb-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 mb-4">
                 <Package size={22} />
               </div>
 
-              <h3 className="font-semibold text-lg">
-                My Orders
-              </h3>
+              <h3 className="font-semibold text-lg">My Orders</h3>
 
               <p className="text-gray-400 text-sm mt-1">
                 View your order history and payment details.
               </p>
             </Link>
 
-            <div className="bg-[#111827] border border-gray-800 rounded-2xl p-6">
-              <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400 mb-4">
+            <Link
+              to="/checkout"
+              className="block bg-[#111827] border border-gray-800 rounded-2xl p-6 hover:border-blue-500/50 transition"
+            >
+              <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 mb-4">
                 <MapPin size={22} />
               </div>
 
@@ -341,19 +318,18 @@ const Profile = () => {
                 {user.addresses?.length || 0} saved address(es)
               </p>
 
-              <p className="text-gray-500 text-xs mt-3">
-                Manage your addresses during checkout.
+              <p className="mt-3 flex items-center gap-2 text-sm text-blue-400">
+                <Plus size={16} />
+                Manage addresses during checkout
               </p>
-            </div>
-
+            </Link>
           </div>
         </div>
 
         {/* NEXCORE WALLET */}
         <div className="mt-8 bg-[#111827] border border-gray-800 rounded-2xl p-6 md:p-8">
-
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
               <Wallet size={24} />
             </div>
 
@@ -368,14 +344,8 @@ const Profile = () => {
             </div>
           </div>
 
-          {walletError && (
-            <div className="mb-5 p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400">
-              {walletError}
-            </div>
-          )}
-
           {/* WALLET BALANCE */}
-          <div className="bg-gradient-to-br from-[#0B2636] to-[#080B12] border border-cyan-500/20 rounded-2xl p-6">
+          <div className="bg-gradient-to-br from-[#0B2636] to-[#080B12] border border-blue-500/20 rounded-2xl p-6">
             <p className="text-gray-400 text-sm">
               Available Wallet Balance
             </p>
@@ -385,7 +355,7 @@ const Profile = () => {
                 Loading balance...
               </p>
             ) : (
-              <h3 className="text-3xl md:text-4xl font-bold text-cyan-400 mt-3">
+              <h3 className="text-3xl md:text-4xl font-bold text-blue-400 mt-3">
                 {formatCurrency(wallet.walletBalance)}
               </h3>
             )}
@@ -398,7 +368,6 @@ const Profile = () => {
           {/* REFUND SUMMARY */}
           {!walletLoading && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-
               <div className="bg-[#080B12] border border-gray-800 rounded-xl p-5">
                 <p className="text-gray-400 text-sm">
                   Total Refund Credits
@@ -418,7 +387,6 @@ const Profile = () => {
                   {wallet.transactions.length}
                 </p>
               </div>
-
             </div>
           )}
 
@@ -449,13 +417,11 @@ const Profile = () => {
               </div>
             ) : (
               <div className="space-y-3">
-
                 {wallet.transactions.map((transaction, index) => (
                   <div
                     key={transaction._id || index}
                     className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#080B12] border border-gray-800 rounded-xl p-4"
                   >
-
                     <div className="flex items-center gap-4">
                       <div className="w-11 h-11 rounded-full bg-green-500/10 flex items-center justify-center text-green-400">
                         <ArrowDownLeft size={22} />
@@ -469,7 +435,9 @@ const Profile = () => {
                         <p className="text-gray-500 text-xs mt-1">
                           Order ID:{" "}
                           {transaction.order
-                            ? String(transaction.order).slice(-8).toUpperCase()
+                            ? String(transaction.order)
+                                .slice(-8)
+                                .toUpperCase()
                             : "N/A"}
                         </p>
 
@@ -488,16 +456,12 @@ const Profile = () => {
                         {transaction.type}
                       </span>
                     </div>
-
                   </div>
                 ))}
-
               </div>
             )}
           </div>
-
         </div>
-
       </div>
     </div>
   );

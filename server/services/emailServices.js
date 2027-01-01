@@ -1,22 +1,23 @@
 
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 const sendVerificationEmail = async (email, otp) => {
   try {
-    const apiKey = process.env.RESEND_API_KEY;
-
-    if (!apiKey) {
-      throw new Error("RESEND_API_KEY is missing from .env");
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      throw new Error("Gmail SMTP credentials are missing from .env");
     }
 
-    const resend = new Resend(apiKey);
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
+      },
+    });
 
-    const { data, error } = await resend.emails.send({
-      from: "NEXCORE <onboarding@resend.dev>",
-
-      // Resend testing mode: recipient must be your account email
-      to: "jishnusanthosh321@gmail.com",
-
+    const mailOptions = {
+      from: `"NEXCORE" <${process.env.GMAIL_USER}>`,
+      to: email,
       subject: "Verify Your NEXCORE Account",
 
       html: `
@@ -46,15 +47,15 @@ const sendVerificationEmail = async (email, otp) => {
 
         </div>
       `,
-    });
+    };
 
-    if (error) {
-      throw new Error(error.message);
-    }
+    const result = await transporter.sendMail(mailOptions);
 
-    return data;
+    console.log("Verification email sent:", result.messageId);
+
+    return result;
   } catch (error) {
-    console.error("Resend error:", error.message);
+    console.error("Gmail SMTP error:", error.message);
     throw error;
   }
 };

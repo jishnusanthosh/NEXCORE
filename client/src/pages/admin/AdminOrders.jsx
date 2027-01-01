@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
+
 import {
   Package,
   RefreshCw,
@@ -8,6 +9,11 @@ import {
   ChevronUp,
   Tag,
 } from "lucide-react";
+
+import {
+  showSuccess,
+  showError,
+} from "../../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -27,8 +33,8 @@ function AdminOrders() {
   const [updatingId, setUpdatingId] = useState(null);
   const [expandedOrder, setExpandedOrder] = useState(null);
 
-  // Fetch orders for the Refresh button
-  const fetchOrders = async (showLoading = false) => {
+  // Fetch orders for refresh button
+  const fetchOrders = async (showLoading = false, showToast = false) => {
     try {
       if (showLoading) {
         setLoading(true);
@@ -43,8 +49,18 @@ function AdminOrders() {
       });
 
       setOrders(response.data.orders || []);
+
+      if (showToast) {
+        showSuccess("Orders refreshed successfully.");
+      }
     } catch (error) {
       console.error("Failed to fetch orders:", error);
+
+      if (showToast || showLoading) {
+        showError(
+          error.response?.data?.message || "Failed to load orders."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -54,7 +70,7 @@ function AdminOrders() {
   useEffect(() => {
     let isMounted = true;
 
-    const loadOrders = async () => {
+    const loadInitialOrders = async () => {
       try {
         const token = localStorage.getItem("adminToken");
 
@@ -68,7 +84,13 @@ function AdminOrders() {
           setOrders(response.data.orders || []);
         }
       } catch (error) {
-        console.error("Failed to fetch orders:", error);
+        console.error("Failed to load orders:", error);
+
+        if (isMounted) {
+          showError(
+            error.response?.data?.message || "Failed to load orders."
+          );
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -76,7 +98,7 @@ function AdminOrders() {
       }
     };
 
-    loadOrders();
+    loadInitialOrders();
 
     return () => {
       isMounted = false;
@@ -106,12 +128,12 @@ function AdminOrders() {
         )
       );
 
-      alert("Order status updated successfully");
+      showSuccess("Order status updated successfully.");
     } catch (error) {
       console.error("Failed to update order:", error);
 
-      alert(
-        error.response?.data?.message || "Failed to update order status"
+      showError(
+        error.response?.data?.message || "Failed to update order status."
       );
     } finally {
       setUpdatingId(null);
@@ -170,17 +192,22 @@ function AdminOrders() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Order Management</h1>
+
           <p className="mt-1 text-sm text-gray-400">
             View and update customer orders.
           </p>
         </div>
 
         <button
-          onClick={() => fetchOrders(true)}
+          type="button"
+          onClick={() => fetchOrders(true, true)}
           disabled={loading}
           className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-700 disabled:opacity-50"
         >
-          <RefreshCw size={16} />
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
           Refresh
         </button>
       </div>
@@ -233,6 +260,7 @@ function AdminOrders() {
                             #{order._id.slice(-8).toUpperCase()}
 
                             <button
+                              type="button"
                               onClick={() => toggleOrderDetails(order._id)}
                               className="ml-2 inline-flex items-center text-blue-400"
                               title="View order details"

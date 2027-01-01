@@ -7,6 +7,7 @@ import {
   Trash2,
   X,
   Pencil,
+  AlertTriangle,
 } from "lucide-react";
 
 import ImageUploader from "../../components/admin/ImageUploader";
@@ -61,6 +62,9 @@ function AdminProducts() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
   const adminToken = localStorage.getItem("adminToken");
 
   const getImageUrl = (image) => {
@@ -100,52 +104,52 @@ function AdminProducts() {
   useEffect(() => {
     let cancelled = false;
 
-    // Fetch products without calling a function that updates state
-    // synchronously inside this effect.
-    fetch(`${API_URL}/admin/products`, {
-      headers: {
-        Authorization: `Bearer ${adminToken}`,
-      },
-    })
-      .then(async (response) => {
+    const loadProducts = async () => {
+      try {
+        const response = await fetch(`${API_URL}/admin/products`, {
+          headers: {
+            Authorization: `Bearer ${adminToken}`,
+          },
+        });
+
         const data = await response.json();
 
         if (!response.ok) {
           throw new Error(data.message || "Failed to fetch products.");
         }
 
-        return data;
-      })
-      .then((data) => {
         if (!cancelled) {
           setProducts(data.products || []);
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!cancelled) {
           showError(error.message || "Failed to load products.");
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) {
           setLoading(false);
         }
-      });
+      }
+    };
 
-    // Fetch dynamic categories
-    getCategories()
-      .then((data) => {
+    const loadCategories = async () => {
+      try {
+        const data = await getCategories();
+
         if (!cancelled) {
           setCategories(data.categories || []);
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!cancelled) {
           showError(
             error.response?.data?.message || "Failed to load categories."
           );
         }
-      });
+      }
+    };
+
+    loadProducts();
+    loadCategories();
 
     return () => {
       cancelled = true;
@@ -424,21 +428,29 @@ function AdminProducts() {
     }
   };
 
-  // DELETE PRODUCT
-  const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this product?"
-    );
+  // OPEN DELETE CONFIRMATION
+  const handleDelete = (id) => {
+    setConfirmDeleteId(id);
+  };
 
-    if (!confirmed) return;
+  // CONFIRM DELETE PRODUCT
+  const confirmDeleteProduct = async () => {
+    if (!confirmDeleteId || deleting) return;
+
+    const productId = confirmDeleteId;
 
     try {
-      const response = await fetch(`${API_URL}/admin/products/${id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-        },
-      });
+      setDeleting(true);
+
+      const response = await fetch(
+        `${API_URL}/admin/products/${productId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${adminToken}`,
+          },
+        }
+      );
 
       const data = await response.json();
 
@@ -447,12 +459,16 @@ function AdminProducts() {
       }
 
       setProducts((prev) =>
-        prev.filter((product) => product._id !== id)
+        prev.filter((product) => product._id !== productId)
       );
+
+      setConfirmDeleteId(null);
 
       showSuccess("Product deleted successfully.");
     } catch (error) {
       showError(error.message || "Unable to delete product.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -1009,10 +1025,15 @@ function AdminProducts() {
                       <button
                         type="button"
                         onClick={() => handleDelete(product._id)}
-                        className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
+                        disabled={deleting && confirmDeleteId === product._id}
+                        className="rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-50"
                         title="Delete product"
                       >
-                        <Trash2 size={17} />
+                        {deleting && confirmDeleteId === product._id ? (
+                          <RefreshCw size={17} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={17} />
+                        )}
                       </button>
                     </div>
                   </td>
@@ -1022,6 +1043,48 @@ function AdminProducts() {
           </tbody>
         </table>
       </div>
+
+      {/* DELETE CONFIRMATION MODAL */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#263244] bg-[#111827] p-6 shadow-2xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-full bg-red-500/10 p-3 text-red-400">
+                <AlertTriangle size={23} />
+              </div>
+
+              <h3 className="text-lg font-semibold text-white">
+                Delete Product?
+              </h3>
+            </div>
+
+            <p className="mb-6 text-sm leading-6 text-gray-400">
+              Are you sure you want to permanently delete this product?
+              This action cannot be undone.
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(null)}
+                disabled={deleting}
+                className="rounded-lg border border-[#263244] px-4 py-2 text-sm text-gray-300 hover:bg-[#080B12] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmDeleteProduct}
+                disabled={deleting}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,23 +6,26 @@ import {
   RefreshCw,
   Ban,
   Unlock,
+  X,
 } from "lucide-react";
+
+import {
+  showSuccess,
+  showError,
+} from "../../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 function AdminCustomers() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState("");
+  const [confirmCustomer, setConfirmCustomer] = useState(null);
 
   // FETCH CUSTOMERS
   const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
-      setSuccess("");
 
       const token = localStorage.getItem("adminToken");
 
@@ -36,7 +39,7 @@ function AdminCustomers() {
     } catch (error) {
       console.error("Failed to fetch customers:", error);
 
-      setError(
+      showError(
         error.response?.data?.message || "Failed to load customers."
       );
     } finally {
@@ -53,21 +56,22 @@ function AdminCustomers() {
     return () => clearTimeout(timer);
   }, [fetchCustomers]);
 
+  // OPEN CONFIRMATION DIALOG
+  const handleAccountStatus = (customer) => {
+    setConfirmCustomer(customer);
+  };
+
   // BLOCK OR UNBLOCK CUSTOMER
-  const handleAccountStatus = async (customer) => {
+  const confirmAccountStatus = async () => {
+    if (!confirmCustomer) return;
+
+    const customer = confirmCustomer;
     const isBlocked = customer.isBlocked === true;
     const action = isBlocked ? "unblock" : "block";
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} ${customer.name}?`
-    );
-
-    if (!confirmed) return;
-
     try {
       setActionLoading(customer._id);
-      setError("");
-      setSuccess("");
+      setConfirmCustomer(null);
 
       const token = localStorage.getItem("adminToken");
 
@@ -81,7 +85,7 @@ function AdminCustomers() {
         }
       );
 
-      setSuccess(
+      showSuccess(
         response.data.message ||
           `Customer ${action === "block" ? "blocked" : "unblocked"} successfully.`
       );
@@ -90,7 +94,7 @@ function AdminCustomers() {
     } catch (error) {
       console.error(`Failed to ${action} customer:`, error);
 
-      setError(
+      showError(
         error.response?.data?.message ||
           `Failed to ${action} customer. Please try again.`
       );
@@ -114,6 +118,7 @@ function AdminCustomers() {
         </div>
 
         <button
+          type="button"
           onClick={fetchCustomers}
           disabled={loading}
           className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-700 disabled:opacity-50"
@@ -142,20 +147,6 @@ function AdminCustomers() {
           </div>
         </div>
 
-        {/* SUCCESS MESSAGE */}
-        {success && (
-          <div className="mb-4 rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-400">
-            {success}
-          </div>
-        )}
-
-        {/* ERROR MESSAGE */}
-        {error && (
-          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-            {error}
-          </div>
-        )}
-
         {/* LOADING */}
         {loading ? (
           <p className="py-10 text-center text-gray-400">
@@ -181,8 +172,7 @@ function AdminCustomers() {
               <tbody>
                 {customers.map((customer) => {
                   const isBlocked = customer.isBlocked === true;
-                  const isProcessing =
-                    actionLoading === customer._id;
+                  const isProcessing = actionLoading === customer._id;
 
                   return (
                     <tr
@@ -218,9 +208,8 @@ function AdminCustomers() {
 
                       <td className="p-3">
                         <button
-                          onClick={() =>
-                            handleAccountStatus(customer)
-                          }
+                          type="button"
+                          onClick={() => handleAccountStatus(customer)}
                           disabled={isProcessing}
                           className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                             isBlocked
@@ -254,6 +243,67 @@ function AdminCustomers() {
           </div>
         )}
       </div>
+
+      {/* CONFIRMATION DIALOG */}
+      {confirmCustomer && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4">
+          <div className="w-full max-w-md rounded-xl border border-gray-700 bg-[#111827] p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">
+                Confirm Account Action
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setConfirmCustomer(null)}
+                className="text-gray-400 hover:text-white"
+                aria-label="Close dialog"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <p className="text-sm leading-6 text-gray-300">
+              Are you sure you want to{" "}
+              <span
+                className={
+                  confirmCustomer.isBlocked
+                    ? "font-semibold text-green-400"
+                    : "font-semibold text-red-400"
+                }
+              >
+                {confirmCustomer.isBlocked ? "unblock" : "block"}
+              </span>{" "}
+              <span className="font-semibold text-white">
+                {confirmCustomer.name}
+              </span>
+              ?
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmCustomer(null)}
+                className="rounded-lg border border-gray-600 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmAccountStatus}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${
+                  confirmCustomer.isBlocked
+                    ? "bg-green-600 hover:bg-green-700"
+                    : "bg-red-600 hover:bg-red-700"
+                }`}
+              >
+                {confirmCustomer.isBlocked ? "Unblock Account" : "Block Account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,12 +1,17 @@
-
-import  { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { addToCart } from "../services/cartService";
+import {
+  showSuccess,
+  showError,
+  showWarning,
+} from "../services/toastService";
 import { ShoppingCart, Check, Trash2 } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const SERVER_URL = API_URL.replace("/api/v1", "");
+const BUILD_STORAGE_KEY = "pcBuilderSelectedComponents";
 
 const COMPONENT_CATEGORIES = [
   "CPU",
@@ -40,11 +45,25 @@ const getProductImage = (product) => {
   return `${SERVER_URL}${image.startsWith("/") ? "" : "/"}${image}`;
 };
 
+// RESTORE SAVED BUILD
+const getSavedBuild = () => {
+  try {
+    const savedBuild = sessionStorage.getItem(BUILD_STORAGE_KEY);
+
+    return savedBuild ? JSON.parse(savedBuild) : {};
+  } catch (error) {
+    console.error("PC BUILDER RESTORE ERROR:", error);
+    return {};
+  }
+};
+
 const PCBuilder = () => {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState({});
-  const [selectedComponents, setSelectedComponents] = useState({});
+  const [selectedComponents, setSelectedComponents] =
+    useState(getSavedBuild);
+
   const [loading, setLoading] = useState(true);
   const [selecting, setSelecting] = useState("");
   const [addingToCart, setAddingToCart] = useState(false);
@@ -53,13 +72,24 @@ const PCBuilder = () => {
   const [messageType, setMessageType] = useState("");
   const [cartMessage, setCartMessage] = useState("");
 
+  // SAVE SELECTED BUILD
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        BUILD_STORAGE_KEY,
+        JSON.stringify(selectedComponents)
+      );
+    } catch (error) {
+      console.error("PC BUILDER SAVE ERROR:", error);
+    }
+  }, [selectedComponents]);
+
   // FETCH ALL PC COMPONENTS
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProducts = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const responses = await Promise.all(
           COMPONENT_CATEGORIES.map((category) =>
             axios.get(`${API_URL}/pc-builder/products`, {
@@ -67,6 +97,8 @@ const PCBuilder = () => {
             })
           )
         );
+
+        if (cancelled) return;
 
         const productData = {};
 
@@ -76,75 +108,81 @@ const PCBuilder = () => {
         });
 
         setProducts(productData);
+        setError("");
       } catch (error) {
         console.error("PC BUILDER PRODUCTS ERROR:", error);
 
-        setError(
-          error.response?.data?.message ||
-            "Failed to load PC components. Please try again."
-        );
+        if (!cancelled) {
+          setError(
+            error.response?.data?.message ||
+              "Failed to load PC components. Please try again."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProducts();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // AUTOMATIC COMPATIBILITY CHECK
-  const selectComponent = async (category, product) => {
-    if (selecting || addingToCart) return;
+ // AUTOMATIC COMPATIBILITY CHECK
+const selectComponent = async (category, product) => {
+  if (selecting || addingToCart) return;
 
-    const updatedComponents = {
-      ...selectedComponents,
-      [category]: product,
-    };
+  const updatedComponents = {
+    ...selectedComponents,
+    [category]: product,
+  };
 
-    const productIds = Object.values(updatedComponents).map(
-      (item) => item._id
+  const productIds = Object.values(updatedComponents).map(
+    (item) => item._id
+  );
+
+  try {
+    setSelecting(product._id);
+    setSelectionMessage("");
+    setMessageType("");
+    setCartMessage("");
+
+    const response = await axios.post(
+      `${API_URL}/pc-builder/check-compatibility`,
+      { productIds }
     );
 
-    try {
-      setSelecting(product._id);
-      setSelectionMessage("");
-      setMessageType("");
-      setCartMessage("");
+    const result = response.data;
 
-      const response = await axios.post(
-        `${API_URL}/pc-builder/check-compatibility`,
-        { productIds }
+    if (result.compatible === false) {
+      showWarning(
+        result.errors?.join(" ") ||
+          "This component is not compatible with your current build."
       );
-
-      const result = response.data;
-
-      if (result.compatible === false) {
-        setSelectionMessage(
-          result.errors?.join(" ") ||
-            "This component is not compatible with your current build."
-        );
-
-        setMessageType("error");
-        return;
-      }
-
-      setSelectedComponents(updatedComponents);
-
-      setSelectionMessage(`${product.name} added successfully.`);
-      setMessageType("success");
-    } catch (error) {
-      console.error("COMPATIBILITY CHECK ERROR:", error);
-
-      setSelectionMessage(
-        error.response?.data?.errors?.join(" ") ||
-          error.response?.data?.message ||
-          "Unable to verify compatibility. Component was not added."
-      );
-
-      setMessageType("error");
-    } finally {
-      setSelecting("");
+      return;
     }
-  };
+
+    setSelectedComponents(updatedComponents);
+
+    showSuccess(`${product.name} added successfully.`);
+  } catch (error) {
+    console.error("COMPATIBILITY CHECK ERROR:", error);
+
+    const errorMessage =
+      error.response?.data?.errors?.join(" ") ||
+      error.response?.data?.message ||
+      "Unable to verify compatibility. Component was not added.";
+
+    showError(errorMessage);
+  } finally {
+    setSelecting("");
+  }
+};
 
   // REMOVE SELECTED COMPONENT
   const removeComponent = (category) => {
@@ -173,7 +211,12 @@ const PCBuilder = () => {
     const token = localStorage.getItem("token");
 
     if (!token) {
-      navigate("/login");
+      showWarning("Please login to add components to your cart.");
+
+      navigate("/login", {
+        state: { from: "/pc-builder" },
+      });
+
       return;
     }
 
@@ -190,14 +233,20 @@ const PCBuilder = () => {
         await addToCart(product._id);
       }
 
+      sessionStorage.removeItem(BUILD_STORAGE_KEY);
+
+      showSuccess("Your PC build has been added to the cart!");
+
       navigate("/cart");
     } catch (error) {
       console.error("ADD BUILD TO CART ERROR:", error);
 
-      setCartMessage(
+      const errorMessage =
         error.response?.data?.message ||
-          "Failed to add your complete PC build to cart. Please check your cart before retrying."
-      );
+        "Failed to add your complete PC build to cart. Please check your cart before retrying.";
+
+      setCartMessage(errorMessage);
+      showError(errorMessage);
     } finally {
       setAddingToCart(false);
     }
@@ -206,7 +255,6 @@ const PCBuilder = () => {
   return (
     <div className="min-h-screen bg-[#080B12] px-4 py-10 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-
         {/* PAGE HEADER */}
         <div className="mb-10">
           <p className="mb-2 text-sm font-semibold uppercase tracking-[3px] text-[#00D4FF]">
@@ -254,10 +302,8 @@ const PCBuilder = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-
             {/* COMPONENT PRODUCTS */}
             <div className="space-y-8 lg:col-span-2">
-
               {COMPONENT_CATEGORIES.map((category) => {
                 const categoryProducts = products[category] || [];
                 const selected = selectedComponents[category];
@@ -267,7 +313,6 @@ const PCBuilder = () => {
                     key={category}
                     className="rounded-xl border border-gray-800 bg-[#111827] p-5"
                   >
-
                     {/* CATEGORY HEADER */}
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                       <div>
@@ -321,7 +366,6 @@ const PCBuilder = () => {
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-
                         {categoryProducts.map((product) => {
                           const isSelected =
                             selected?._id === product._id;
@@ -340,7 +384,6 @@ const PCBuilder = () => {
                                   : "border-gray-800 hover:border-[#008CFF]/60"
                               }`}
                             >
-
                               {/* PRODUCT IMAGE */}
                               <div className="flex h-48 items-center justify-center bg-[#111827] p-4">
                                 {image ? (
@@ -350,7 +393,8 @@ const PCBuilder = () => {
                                     className="h-full w-full object-contain transition duration-300 hover:scale-105"
                                     loading="lazy"
                                     onError={(event) => {
-                                      event.currentTarget.style.display = "none";
+                                      event.currentTarget.style.display =
+                                        "none";
                                     }}
                                   />
                                 ) : (
@@ -415,7 +459,6 @@ const PCBuilder = () => {
                             </div>
                           );
                         })}
-
                       </div>
                     )}
                   </section>
@@ -425,7 +468,6 @@ const PCBuilder = () => {
 
             {/* BUILD SUMMARY */}
             <aside className="h-fit rounded-xl border border-gray-800 bg-[#111827] p-5 lg:sticky lg:top-24">
-
               <div className="mb-5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#00D4FF]">
                   PC Configuration
@@ -461,9 +503,7 @@ const PCBuilder = () => {
                       </div>
 
                       <p className="whitespace-nowrap text-sm font-semibold">
-                        {product
-                          ? formatPrice(product.price)
-                          : "—"}
+                        {product ? formatPrice(product.price) : "—"}
                       </p>
                     </div>
                   );
@@ -544,7 +584,6 @@ const PCBuilder = () => {
               <p className="mt-3 text-center text-xs text-gray-500">
                 Login required to add components to your cart.
               </p>
-
             </aside>
           </div>
         )}

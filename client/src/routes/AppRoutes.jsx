@@ -13,7 +13,7 @@ import VisitorTracker from "../components/VisitorTracker";
 const Home = lazy(() => import("../pages/Home"));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register"));
-const OTPVerification = lazy(() => import("../pages/OTPVerification"));
+const VerifyEmail = lazy(() => import("../pages/VerifyEmail"));
 const ProductDetails = lazy(() => import("../pages/ProductDetails"));
 const Catalogue = lazy(() => import("../pages/Catalogue"));
 const Cart = lazy(() => import("../pages/Cart"));
@@ -64,7 +64,7 @@ function AppRoutes() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/verify-email" element={<OTPVerification />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/product/:id" element={<ProductDetails />} />
             <Route path="/catalogue" element={<Catalogue />} />
             <Route path="/pc-builder" element={<PCBuilder />} />

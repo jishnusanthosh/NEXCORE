@@ -5,17 +5,18 @@ import {
   createOrder,
   getMyOrders,
   stripeWebhook,
-   requestReturn,
+  requestReturn,
 } from "../controllers/user/orderController.js";
 
 import protect from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Stripe Webhook (Public - Stripe sends this request)
+// STRIPE WEBHOOK
+// Public route: Stripe does not send your customer JWT.
 router.post("/webhook", stripeWebhook);
 
-// Protected Order Routes
+// PROTECTED ORDER ROUTES
 router.use(protect);
 
 router.post("/create", createOrder);

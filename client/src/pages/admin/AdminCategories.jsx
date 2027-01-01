@@ -1,5 +1,5 @@
 
-import { useCallback, useState } from "react";
+import { useEffect, useCallback, useState } from "react";
 import {
   Tags,
   Plus,
@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
   Package,
+  AlertTriangle,
 } from "lucide-react";
 
 import {
@@ -32,6 +33,7 @@ function AdminCategories() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [confirmCategory, setConfirmCategory] = useState(null);
 
   // FETCH CATEGORIES
   const fetchCategories = useCallback(async () => {
@@ -51,9 +53,35 @@ function AdminCategories() {
   }, []);
 
   // INITIAL CATEGORY LOADING
-  useState(() => {
-    fetchCategories();
-  });
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCategories = async () => {
+      try {
+        const data = await getCategories();
+
+        if (!cancelled) {
+          setCategories(data.categories || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          showError(
+            error.response?.data?.message || "Failed to load categories."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // OPEN ADD FORM
   const handleAdd = () => {
@@ -111,23 +139,20 @@ function AdminCategories() {
     }
   };
 
-  // DELETE CATEGORY
-  const handleDelete = async (category) => {
-    const productCount = category.productCount || 0;
+  // OPEN DELETE CONFIRMATION
+  const handleDelete = (category) => {
+    setConfirmCategory(category);
+  };
 
-    const message =
-      `Are you sure you want to delete "${category.name}"?\n\n` +
-      `This action will permanently delete:\n` +
-      `• 1 category\n` +
-      `• ${productCount} product(s)\n\n` +
-      `This action cannot be undone.`;
+  // CONFIRM CATEGORY DELETION
+  const confirmDelete = async () => {
+    if (!confirmCategory) return;
 
-    const confirmed = window.confirm(message);
-
-    if (!confirmed) return;
+    const category = confirmCategory;
 
     try {
       setDeletingId(category._id);
+      setConfirmCategory(null);
 
       const data = await deleteCategory(category._id);
 
@@ -371,6 +396,69 @@ function AdminCategories() {
           </tbody>
         </table>
       </div>
+
+      {/* CUSTOM DELETE CONFIRMATION */}
+      {confirmCategory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-xl border border-gray-700 bg-[#111827] p-6 shadow-2xl">
+
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-full bg-red-500/10 p-3 text-red-400">
+                <AlertTriangle size={24} />
+              </div>
+
+              <h2 className="text-xl font-bold">
+                Delete Category?
+              </h2>
+            </div>
+
+            <p className="text-sm leading-6 text-gray-400">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-white">
+                "{confirmCategory.name}"
+              </span>
+              ?
+            </p>
+
+            <div className="my-5 rounded-lg border border-gray-700 bg-[#080B12] p-4">
+              <p className="text-sm text-gray-300">
+                This action will permanently delete:
+              </p>
+
+              <ul className="mt-3 space-y-2 text-sm text-gray-400">
+                <li>• 1 category</li>
+                <li>
+                  • {confirmCategory.productCount || 0} associated product(s)
+                </li>
+              </ul>
+
+              <p className="mt-3 text-xs text-red-400">
+                This action cannot be undone.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmCategory(null)}
+                className="rounded-lg border border-gray-700 px-4 py-2 text-sm hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-700"
+              >
+                Delete Category
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

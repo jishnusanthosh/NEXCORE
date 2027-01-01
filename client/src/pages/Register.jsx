@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { showSuccess, showError } from "../services/toastService";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -19,7 +20,6 @@ const Register = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -66,8 +66,6 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setServerError("");
-
     if (!validateForm()) return;
 
     try {
@@ -90,11 +88,13 @@ const Register = () => {
 
       const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
+      if (!response.ok || !data.success || !data.emailSent) {
         throw new Error(
-          data.message || `Registration failed (${response.status})`
+          data.message || "Unable to send verification OTP. Please try again."
         );
       }
+
+      showSuccess("Verification OTP sent successfully. Please check your email.");
 
       navigate("/verify-email", {
         state: {
@@ -102,7 +102,7 @@ const Register = () => {
         },
       });
     } catch (error) {
-      setServerError(error.message);
+      showError(error.message || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -146,9 +146,7 @@ const Register = () => {
               </div>
 
               {errors.name && (
-                <p className="mt-2 text-xs text-red-400">
-                  {errors.name}
-                </p>
+                <p className="mt-2 text-xs text-red-400">{errors.name}</p>
               )}
             </div>
 
@@ -175,9 +173,7 @@ const Register = () => {
               </div>
 
               {errors.email && (
-                <p className="mt-2 text-xs text-red-400">
-                  {errors.email}
-                </p>
+                <p className="mt-2 text-xs text-red-400">{errors.email}</p>
               )}
             </div>
 
@@ -213,9 +209,7 @@ const Register = () => {
               </div>
 
               {errors.password && (
-                <p className="mt-2 text-xs text-red-400">
-                  {errors.password}
-                </p>
+                <p className="mt-2 text-xs text-red-400">{errors.password}</p>
               )}
             </div>
 
@@ -269,18 +263,12 @@ const Register = () => {
               )}
             </div>
 
-            {serverError && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-                <p className="text-sm text-red-400">{serverError}</p>
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={loading}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 font-semibold text-white transition-all duration-200 hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-500/50"
             >
-              {loading ? "Creating Account..." : "Create Account"}
+              {loading ? "Sending Verification OTP..." : "Create Account"}
 
               {!loading && <ArrowRight size={18} />}
             </button>

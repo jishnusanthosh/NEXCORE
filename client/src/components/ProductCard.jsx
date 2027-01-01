@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShoppingCart, Eye, Heart } from "lucide-react";
 
 import { addToWishlist } from "../services/wishlistService";
+import { showSuccess, showError } from "../services/toastService";
 
 function ProductCard({ product, onAddToCart }) {
   const navigate = useNavigate();
@@ -41,9 +42,9 @@ function ProductCard({ product, onAddToCart }) {
 
       const response = await addToWishlist(_id);
 
-      alert(response.message || "Product added to wishlist");
+      showSuccess(response.message || "Product added to wishlist");
     } catch (error) {
-      alert(
+      showError(
         error.response?.data?.message || "Failed to add product to wishlist"
       );
     } finally {

@@ -1,6 +1,6 @@
-
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
+
 import {
   ResponsiveContainer,
   LineChart,
@@ -16,6 +16,7 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
+
 import {
   Package,
   ShoppingCart,
@@ -228,6 +229,7 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Manual dashboard refresh
   const fetchDashboard = useCallback(async () => {
     try {
       setLoading(true);
@@ -258,7 +260,6 @@ const AdminDashboard = () => {
         );
       }
 
-      // Analytics are returned directly inside response.data.
       setDashboard(response.data);
     } catch (error) {
       console.error("Dashboard fetch error:", error);
@@ -273,9 +274,64 @@ const AdminDashboard = () => {
     }
   }, [startDate, endDate]);
 
+  // Initial dashboard loading and date-range changes
   useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+    let cancelled = false;
+
+    const loadDashboard = async () => {
+      try {
+        const adminToken = localStorage.getItem("adminToken");
+
+        if (!adminToken) {
+          throw new Error("Admin authentication token not found.");
+        }
+
+        const response = await axios.get(
+          `${API_URL}/admin/dashboard/analytics`,
+          {
+            headers: {
+              Authorization: `Bearer ${adminToken}`,
+            },
+            params: {
+              startDate,
+              endDate,
+            },
+          }
+        );
+
+        if (!response.data?.success) {
+          throw new Error(
+            response.data?.message || "Unable to load dashboard analytics."
+          );
+        }
+
+        if (!cancelled) {
+          setDashboard(response.data);
+          setError("");
+        }
+      } catch (error) {
+        console.error("Dashboard fetch error:", error);
+
+        if (!cancelled) {
+          setError(
+            error.response?.data?.message ||
+              error.message ||
+              "Failed to load dashboard analytics."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startDate, endDate]);
 
   const handleRangeChange = (value) => {
     setRange(value);
@@ -305,13 +361,11 @@ const AdminDashboard = () => {
     })
   );
 
-  const paymentChartData = (payments.paymentMethods || []).map(
-    (method) => ({
-      name: method._id,
-      value: method.count,
-      amount: method.amount,
-    })
-  );
+  const paymentChartData = (payments.paymentMethods || []).map((method) => ({
+    name: method._id,
+    value: method.count,
+    amount: method.amount,
+  }));
 
   const revenueChartData = (sales.revenueGraph || []).map((item) => ({
     date: item._id,
@@ -319,12 +373,12 @@ const AdminDashboard = () => {
     orders: item.orders,
   }));
 
-  const customerChartData = (
-    customers.registrationGraph || []
-  ).map((item) => ({
-    date: item._id,
-    customers: item.customers,
-  }));
+  const customerChartData = (customers.registrationGraph || []).map(
+    (item) => ({
+      date: item._id,
+      customers: item.customers,
+    })
+  );
 
   const visitorChartData = (visitors.visitorGraph || []).map((item) => ({
     date: item._id,
@@ -1076,10 +1130,7 @@ const AdminDashboard = () => {
                       <td className="px-3 py-4">
                         <div className="flex items-center gap-3">
                           <div className="rounded-lg bg-yellow-500/10 p-2">
-                            <Boxes
-                              size={17}
-                              className="text-yellow-400"
-                            />
+                            <Boxes size={17} className="text-yellow-400" />
                           </div>
 
                           <span className="text-sm font-medium text-white">

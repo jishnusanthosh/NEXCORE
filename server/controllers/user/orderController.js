@@ -40,7 +40,8 @@ const getProductSellingPrice = (product) => {
   }
 
   const discountedPrice = Math.round(
-    product.price - (product.price * product.discountPercentage) / 100
+    product.price -
+      (product.price * product.discountPercentage) / 100
   );
 
   return {
@@ -127,6 +128,73 @@ const restoreWalletForFailedOrder = async (orderId) => {
       order.paymentStatus = "Failed";
 
       await order.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Mark order as paid after verified Stripe payment
+const completeStripeOrder = async (stripeSession) => {
+  const orderId = stripeSession.metadata?.orderId;
+
+  if (!orderId) {
+    throw new Error("Order ID missing from Stripe Checkout Session");
+  }
+
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (!order) {
+        throw new Error("Order not found for Stripe payment");
+      }
+
+      // Confirm that this Checkout Session belongs to this order
+      if (order.stripeSessionId !== stripeSession.id) {
+        throw new Error("Stripe Checkout Session does not match order");
+      }
+
+      // Prevent duplicate payment processing
+      if (order.paymentStatus === "Paid") {
+        return;
+      }
+
+      if (order.paymentStatus === "Failed") {
+        throw new Error("This order has already failed");
+      }
+
+      // Verify payment amount and currency
+      const expectedAmount = Math.round(order.stripeAmount * 100);
+
+      if (
+        stripeSession.amount_total !== expectedAmount ||
+        stripeSession.currency !== "inr"
+      ) {
+        throw new Error("Stripe payment amount or currency mismatch");
+      }
+
+      if (stripeSession.payment_status !== "paid") {
+        return;
+      }
+
+      order.paymentStatus = "Paid";
+      order.stripePaymentIntentId =
+        typeof stripeSession.payment_intent === "string"
+          ? stripeSession.payment_intent
+          : stripeSession.payment_intent?.id || null;
+
+      await order.save({ session });
+
+      // Clear the customer's cart only after verified payment
+      await Cart.findOneAndDelete(
+        { user: order.user },
+        { session }
+      );
+
+      console.log("Payment completed. Order updated:", order._id);
     });
   } finally {
     await session.endSession();
@@ -229,8 +297,9 @@ export const createOrder = async (req, res) => {
       );
 
       const walletAmount =
-        Math.round(Math.min(availableBalance, totalAmount) * 100) /
-        100;
+        Math.round(
+          Math.min(availableBalance, totalAmount) * 100
+        ) / 100;
 
       stripeAmount =
         Math.round((totalAmount - walletAmount) * 100) / 100;
@@ -412,6 +481,13 @@ export const createOrder = async (req, res) => {
         orderId: order._id.toString(),
       },
 
+      // Also attach order ID to PaymentIntent metadata
+      payment_intent_data: {
+        metadata: {
+          orderId: order._id.toString(),
+        },
+      },
+
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
 
       success_url: `${process.env.CLIENT_URL}/orders?payment=success&session_id={CHECKOUT_SESSION_ID}`,
@@ -494,6 +570,13 @@ export const stripeWebhook = async (req, res) => {
   try {
     const signature = req.headers["stripe-signature"];
 
+    if (!signature || !process.env.STRIPE_WEBHOOK_SECRET) {
+      return res.status(400).json({
+        success: false,
+        message: "Stripe webhook configuration is missing",
+      });
+    }
+
     // Verify Stripe webhook signature
     const event = stripe.webhooks.constructEvent(
       req.body,
@@ -501,71 +584,42 @@ export const stripeWebhook = async (req, res) => {
       process.env.STRIPE_WEBHOOK_SECRET
     );
 
-    // Successful Stripe Payment
-    if (event.type === "checkout.session.completed") {
+    // Successful Checkout Session payment
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
       const stripeSession = event.data.object;
 
       if (stripeSession.payment_status === "paid") {
-        const order = await Order.findById(
-          stripeSession.metadata.orderId
-        );
-
-        if (order && order.paymentStatus !== "Paid") {
-          const expectedAmount = Math.round(
-            order.stripeAmount * 100
-          );
-
-          if (stripeSession.amount_total !== expectedAmount) {
-            throw new Error("Stripe payment amount mismatch");
-          }
-
-          if (order.paymentStatus === "Failed") {
-            throw new Error("This order has already failed");
-          }
-
-          order.paymentStatus = "Paid";
-          order.stripePaymentIntentId =
-            stripeSession.payment_intent;
-
-          await order.save();
-
-          // Clear Customer Cart After Successful Payment
-          await Cart.findOneAndDelete({
-            user: order.user,
-          });
-
-          console.log(
-            "Payment completed. Order updated:",
-            order._id
-          );
-        }
+        await completeStripeOrder(stripeSession);
       }
     }
 
-    // Restore Stock and Wallet When Stripe Session Expires
-    if (event.type === "checkout.session.expired") {
+    // Checkout Session expired or asynchronous payment failed
+    if (
+      event.type === "checkout.session.expired" ||
+      event.type === "checkout.session.async_payment_failed"
+    ) {
       const stripeSession = event.data.object;
+      const orderId = stripeSession.metadata?.orderId;
 
-      if (stripeSession.metadata.orderId) {
-        await restoreWalletForFailedOrder(
-          stripeSession.metadata.orderId
-        );
+      if (orderId) {
+        await restoreWalletForFailedOrder(orderId);
 
-        console.log(
-          "Expired checkout. Order restored:",
-          stripeSession.metadata.orderId
-        );
+        console.log("Failed or expired checkout restored:", orderId);
       }
     }
 
-    // Restore Stock and Wallet When Stripe Payment Fails
-    if (event.type === "checkout.session.async_payment_failed") {
-      const stripeSession = event.data.object;
+    // PaymentIntent payment failed
+    if (event.type === "payment_intent.payment_failed") {
+      const paymentIntent = event.data.object;
+      const orderId = paymentIntent.metadata?.orderId;
 
-      if (stripeSession.metadata.orderId) {
-        await restoreWalletForFailedOrder(
-          stripeSession.metadata.orderId
-        );
+      if (orderId) {
+        await restoreWalletForFailedOrder(orderId);
+
+        console.log("Failed PaymentIntent restored:", orderId);
       }
     }
 

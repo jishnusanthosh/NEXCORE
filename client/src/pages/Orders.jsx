@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
-  Package,
   ShoppingBag,
   RefreshCw,
   RotateCcw,
@@ -10,6 +9,12 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+
+import {
+  showSuccess,
+  showError,
+  showWarning,
+} from "../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const SERVER_URL = API_URL.replace("/api/v1", "");
@@ -22,6 +27,46 @@ function Orders() {
   const [returnReason, setReturnReason] = useState("");
   const [submittingReturn, setSubmittingReturn] = useState(false);
 
+  // FETCH ORDERS ON INITIAL PAGE LOAD
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadOrders = async () => {
+      try {
+        const token = localStorage.getItem("token");
+
+        const response = await axios.get(`${API_URL}/orders/my-orders`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!cancelled) {
+          setOrders(response.data.orders || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Failed to fetch orders:", error);
+
+          showError(
+            error.response?.data?.message || "Failed to load your orders."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadOrders();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // REFRESH ORDERS
   const fetchOrders = async () => {
     try {
       setLoading(true);
@@ -36,25 +81,28 @@ function Orders() {
 
       setOrders(response.data.orders || []);
     } catch (error) {
-      console.error("Failed to fetch orders:", error);
+      console.error("Failed to refresh orders:", error);
+
+      showError(
+        error.response?.data?.message || "Failed to refresh orders."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
+  // FORMAT PRICE
   const formatPrice = (price) =>
     Number(price || 0).toLocaleString("en-IN");
 
+  // GET ORIGINAL PRICE
   const getOriginalPrice = (item) => {
     const originalPrice = Number(item.originalPrice || 0);
 
     return originalPrice > 0 ? originalPrice : Number(item.price || 0);
   };
 
+  // GET ORIGINAL ORDER TOTAL
   const getOrderOriginalTotal = (order) =>
     order.items.reduce(
       (total, item) =>
@@ -62,6 +110,7 @@ function Orders() {
       0
     );
 
+  // GET TOTAL SAVINGS
   const getOrderSavings = (order) =>
     order.items.reduce(
       (total, item) =>
@@ -71,9 +120,10 @@ function Orders() {
       0
     );
 
+  // SUBMIT RETURN REQUEST
   const handleReturnRequest = async (orderId) => {
     if (!returnReason.trim()) {
-      alert("Please enter a return reason.");
+      showWarning("Please enter a return reason.");
       return;
     }
 
@@ -103,11 +153,11 @@ function Orders() {
       setActiveReturnOrder(null);
       setReturnReason("");
 
-      alert("Return request submitted successfully.");
+      showSuccess("Return request submitted successfully.");
     } catch (error) {
       console.error("Return request failed:", error);
 
-      alert(
+      showError(
         error.response?.data?.message ||
           "Failed to submit return request."
       );
@@ -119,9 +169,12 @@ function Orders() {
   return (
     <div className="min-h-screen bg-[#080B12] px-4 py-10 text-white sm:px-8">
       <div className="mx-auto max-w-6xl space-y-8">
+
+        {/* PAGE HEADER */}
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold">My Orders</h1>
+
             <p className="mt-2 text-sm text-gray-400">
               Track and manage your purchases.
             </p>
@@ -137,6 +190,7 @@ function Orders() {
           </button>
         </div>
 
+        {/* LOADING AND ORDERS */}
         {loading ? (
           <div className="py-20 text-center text-gray-400">
             Loading your orders...
@@ -148,7 +202,9 @@ function Orders() {
               size={45}
             />
 
-            <h2 className="text-xl font-semibold">No orders yet</h2>
+            <h2 className="text-xl font-semibold">
+              No orders yet
+            </h2>
 
             <p className="mt-2 text-gray-400">
               Your purchases will appear here.
@@ -172,17 +228,24 @@ function Orders() {
                   key={order._id}
                   className="rounded-xl border border-gray-800 bg-[#111827] p-5"
                 >
-                  {/* Order Header */}
+
+                  {/* ORDER HEADER */}
                   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
                     <div>
-                      <p className="text-sm text-gray-400">Order ID</p>
+                      <p className="text-sm text-gray-400">
+                        Order ID
+                      </p>
+
                       <p className="font-semibold">
                         #{order._id.slice(-8).toUpperCase()}
                       </p>
                     </div>
 
                     <div>
-                      <p className="text-sm text-gray-400">Order Date</p>
+                      <p className="text-sm text-gray-400">
+                        Order Date
+                      </p>
+
                       <p>
                         {new Date(order.createdAt).toLocaleDateString(
                           "en-IN"
@@ -194,28 +257,32 @@ function Orders() {
                       <p className="text-sm text-gray-400">
                         Order Status
                       </p>
+
                       <p className="font-semibold text-blue-400">
                         {order.orderStatus}
                       </p>
                     </div>
 
                     <div>
-                      <p className="text-sm text-gray-400">Payment</p>
+                      <p className="text-sm text-gray-400">
+                        Payment
+                      </p>
+
                       <p className="font-semibold">
                         {order.paymentStatus}
                       </p>
                     </div>
                   </div>
 
-                  {/* Ordered Products */}
+                  {/* ORDERED PRODUCTS */}
                   <div className="space-y-5 py-5">
                     {order.items.map((item, index) => {
                       const originalPrice = getOriginalPrice(item);
                       const sellingPrice = Number(item.price || 0);
-                      const itemSavings = Math.max(
-                        0,
-                        originalPrice - sellingPrice
-                      ) * item.quantity;
+
+                      const itemSavings =
+                        Math.max(0, originalPrice - sellingPrice) *
+                        item.quantity;
 
                       const hasDiscount = originalPrice > sellingPrice;
 
@@ -235,7 +302,9 @@ function Orders() {
                           />
 
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-semibold">{item.name}</h3>
+                            <h3 className="font-semibold">
+                              {item.name}
+                            </h3>
 
                             <p className="mt-1 text-sm text-gray-400">
                               Quantity: {item.quantity}
@@ -254,6 +323,7 @@ function Orders() {
 
                                   <span className="flex items-center gap-1 rounded-md bg-green-500/10 px-2 py-1 text-xs font-semibold text-green-400">
                                     <Tag size={12} />
+
                                     {item.discountPercentage > 0
                                       ? `${item.discountPercentage}% OFF`
                                       : `${Math.round(
@@ -280,7 +350,10 @@ function Orders() {
                             </p>
 
                             <p className="mt-1 text-lg font-bold">
-                              ₹{formatPrice(sellingPrice * item.quantity)}
+                              ₹
+                              {formatPrice(
+                                sellingPrice * item.quantity
+                              )}
                             </p>
                           </div>
                         </div>
@@ -288,7 +361,7 @@ function Orders() {
                     })}
                   </div>
 
-                  {/* Order Price Summary */}
+                  {/* ORDER PRICE SUMMARY */}
                   <div className="space-y-3 border-t border-gray-800 pt-5">
                     <div className="flex justify-between text-sm text-gray-400">
                       <span>Original Total</span>
@@ -301,6 +374,7 @@ function Orders() {
                           <Tag size={14} />
                           Total Discount Savings
                         </span>
+
                         <span className="font-semibold">
                           -₹{formatPrice(totalSavings)}
                         </span>
@@ -318,7 +392,7 @@ function Orders() {
                     </div>
                   </div>
 
-                  {/* Return Management */}
+                  {/* RETURN MANAGEMENT */}
                   <div className="mt-5 border-t border-gray-800 pt-5">
                     {order.returnStatus === "Not Requested" &&
                       order.orderStatus === "Delivered" &&
@@ -398,6 +472,7 @@ function Orders() {
                       </div>
                     )}
                   </div>
+
                 </div>
               );
             })}

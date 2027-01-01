@@ -5,11 +5,12 @@ import fs from "fs";
 
 const uploadPath = "uploads/banners";
 
-// Create banner folder if it doesn't exist
+// CREATE BANNER UPLOAD DIRECTORY
 if (!fs.existsSync(uploadPath)) {
   fs.mkdirSync(uploadPath, { recursive: true });
 }
 
+// IMAGE STORAGE
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadPath);
@@ -26,26 +27,34 @@ const storage = multer.diskStorage({
   },
 });
 
+// IMAGE VALIDATION
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-  ];
+  const allowedTypes = {
+    "image/jpeg": [".jpg", ".jpeg"],
+    "image/png": [".png"],
+    "image/webp": [".webp"],
+  };
 
-  if (allowedTypes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only JPG, PNG and WebP images are allowed"));
+  const extension = path.extname(file.originalname).toLowerCase();
+  const allowedExtensions = allowedTypes[file.mimetype];
+
+  if (!allowedExtensions || !allowedExtensions.includes(extension)) {
+    return cb(
+      new Error("Only JPG, JPEG, PNG and WebP images are allowed")
+    );
   }
+
+  cb(null, true);
 };
 
+// MULTER CONFIGURATION
 const bannerUpload = multer({
   storage,
   fileFilter,
   limits: {
     fileSize: 5 * 1024 * 1024,
     files: 1,
+    fields: 20,
   },
 });
 

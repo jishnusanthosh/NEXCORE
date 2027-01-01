@@ -14,6 +14,7 @@ import {
 
 import { addToWishlist } from "../services/wishlistService";
 import { getPublicCategories } from "../services/categoryService";
+import { showSuccess, showError } from "../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const PRODUCTS_PER_PAGE = 12;
@@ -204,9 +205,9 @@ const Catalogue = () => {
 
       const response = await addToWishlist(productId);
 
-      alert(response.message || "Product added to wishlist");
+      showSuccess(response.message || "Product added to wishlist");
     } catch (error) {
-      alert(
+      showError(
         error.response?.data?.message ||
           "Failed to add product to wishlist"
       );

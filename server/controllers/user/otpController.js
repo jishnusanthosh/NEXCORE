@@ -1,6 +1,6 @@
 
 import User from "../../models/User.js";
-import jwt from "jsonwebtoken";
+import PendingRegistration from "../../models/PendingRegistration.js";
 import crypto from "crypto";
 
 const hashOTP = (otp) => {
@@ -14,45 +14,47 @@ export const verifyEmail = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
-    if (!email || !/^\d{6}$/.test(String(otp))) {
+    if (!email?.trim() || !/^\d{6}$/.test(String(otp))) {
       return res.status(400).json({
+        success: false,
         message: "Enter a valid email and 6-digit OTP",
       });
     }
 
-    if (!process.env.OTP_SECRET || !process.env.JWT_SECRET) {
+    if (!process.env.OTP_SECRET) {
       return res.status(500).json({
-        message: "Authentication configuration missing",
+        success: false,
+        message: "OTP configuration missing",
       });
     }
 
-    const user = await User.findOne({
-      email: email.trim().toLowerCase(),
+    const userEmail = email.trim().toLowerCase();
+
+    // FIND PENDING REGISTRATION
+    const pendingUser = await PendingRegistration.findOne({
+      email: userEmail,
     });
 
-    if (!user) {
+    if (!pendingUser) {
       return res.status(404).json({
-        message: "User not found",
+        success: false,
+        message: "Registration not found. Please register again.",
       });
     }
 
-    if (user.isEmailVerified) {
-      return res.status(400).json({
-        message: "Email already verified",
-      });
-    }
-
+    // CHECK OTP EXPIRY
     if (
-      !user.otpHash ||
-      !user.otpExpiresAt ||
-      user.otpExpiresAt.getTime() < Date.now()
+      !pendingUser.otpExpiresAt ||
+      pendingUser.otpExpiresAt.getTime() <= Date.now()
     ) {
       return res.status(400).json({
-        message: "OTP expired. Please request a new OTP",
+        success: false,
+        message: "OTP expired. Please request a new OTP.",
       });
     }
 
-    const savedHash = Buffer.from(user.otpHash, "hex");
+    // VERIFY OTP
+    const savedHash = Buffer.from(pendingUser.otpHash, "hex");
     const enteredHash = Buffer.from(hashOTP(String(otp)), "hex");
 
     const isValid =
@@ -61,32 +63,44 @@ export const verifyEmail = async (req, res) => {
 
     if (!isValid) {
       return res.status(400).json({
+        success: false,
         message: "Incorrect OTP",
       });
     }
 
-    user.isEmailVerified = true;
-    user.otpHash = null;
-    user.otpExpiresAt = null;
-    user.otpLastSentAt = null;
+    // CHECK EXISTING USER
+    const existingUser = await User.findOne({
+      email: userEmail,
+    });
 
-    await user.save();
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists. Please login.",
+      });
+    }
 
-    const token = jwt.sign(
-      {
-        userId: user._id,
-        role: user.role,
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: process.env.JWT_EXPIRES_IN || "1d",
-      }
-    );
+    // CREATE USER AFTER SUCCESSFUL OTP VERIFICATION
+    const user = await User.create({
+      name: pendingUser.name,
+      email: pendingUser.email,
+      password: pendingUser.password,
+      role: "user",
+      isEmailVerified: true,
+      otpHash: null,
+      otpExpiresAt: null,
+      otpLastSentAt: null,
+    });
+
+    // DELETE PENDING REGISTRATION
+    await PendingRegistration.deleteOne({
+      _id: pendingUser._id,
+    });
 
     return res.status(200).json({
       success: true,
-      message: "Email verified successfully",
-      token,
+      message:
+        "Your email has been verified and your NEXCORE account is ready. You can now log in.",
       user: {
         id: user._id,
         name: user.name,
@@ -94,12 +108,19 @@ export const verifyEmail = async (req, res) => {
         role: user.role,
       },
     });
-
   } catch (error) {
-    console.log("Verification error:", error.message);
+    console.error("Verification error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists.",
+      });
+    }
 
     return res.status(500).json({
-      message: "Email verification failed",
+      success: false,
+      message: "Email verification failed. Please try again.",
     });
   }
 };

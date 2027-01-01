@@ -3,14 +3,19 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import {
   RefreshCw,
-  RotateCcw,
   CheckCircle,
   XCircle,
   Package,
   Wallet,
   Truck,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
+
+import {
+  showSuccess,
+  showError,
+} from "../../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -18,7 +23,49 @@ function AdminReturns() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
 
+  // INITIAL LOAD
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadReturns = async () => {
+      try {
+        const token = localStorage.getItem("adminToken");
+
+        const response = await axios.get(`${API_URL}/admin/returns`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!cancelled) {
+          setOrders(response.data.orders || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Failed to fetch return requests:", error);
+
+          showError(
+            error.response?.data?.message ||
+              "Failed to fetch return requests."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadReturns();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // MANUAL REFRESH
   const fetchReturns = async () => {
     try {
       setLoading(true);
@@ -33,32 +80,64 @@ function AdminReturns() {
 
       setOrders(response.data.orders || []);
     } catch (error) {
-      console.error("Failed to fetch return requests:", error);
+      console.error("Failed to refresh return requests:", error);
+
+      showError(
+        error.response?.data?.message ||
+          "Failed to refresh return requests."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchReturns();
-  }, []);
-
-  const handleReturnAction = async (orderId, action) => {
+  // OPEN CONFIRMATION DIALOG
+  const handleReturnAction = (orderId, action) => {
     const actionMessages = {
-      approve: "approve this return request",
-      reject: "reject this return request",
-      collect: "confirm that the returned product has been collected",
-      refund: "credit the refund amount to the customer's wallet",
+      approve: {
+        title: "Approve Return Request",
+        message: "Are you sure you want to approve this return request?",
+        button: "Approve Return",
+        color: "bg-green-600 hover:bg-green-700",
+      },
+      reject: {
+        title: "Reject Return Request",
+        message: "Are you sure you want to reject this return request?",
+        button: "Reject Return",
+        color: "bg-red-600 hover:bg-red-700",
+      },
+      collect: {
+        title: "Confirm Product Collection",
+        message:
+          "Confirm that the returned product has been collected from the customer.",
+        button: "Confirm Collection",
+        color: "bg-blue-600 hover:bg-blue-700",
+      },
+      refund: {
+        title: "Process Wallet Refund",
+        message:
+          "Are you sure you want to credit the refund amount to the customer's wallet?",
+        button: "Credit Refund",
+        color: "bg-green-600 hover:bg-green-700",
+      },
     };
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${actionMessages[action]}?`
-    );
+    setConfirmAction({
+      orderId,
+      action,
+      ...actionMessages[action],
+    });
+  };
 
-    if (!confirmed) return;
+  // CONFIRM AND PROCESS RETURN ACTION
+  const confirmReturnAction = async () => {
+    if (!confirmAction) return;
+
+    const { orderId, action } = confirmAction;
 
     try {
       setProcessingId(orderId);
+      setConfirmAction(null);
 
       const token = localStorage.getItem("adminToken");
 
@@ -72,14 +151,15 @@ function AdminReturns() {
         }
       );
 
-      alert(response.data.message);
+      showSuccess(
+        response.data.message || "Return request updated successfully."
+      );
 
-      // Refresh the list with the updated return status
       await fetchReturns();
     } catch (error) {
       console.error("Return action failed:", error);
 
-      alert(
+      showError(
         error.response?.data?.message ||
           "Failed to update return request."
       );
@@ -88,6 +168,7 @@ function AdminReturns() {
     }
   };
 
+  // STATUS STYLE
   const getStatusStyle = (status) => {
     switch (status) {
       case "Requested":
@@ -110,6 +191,7 @@ function AdminReturns() {
     }
   };
 
+  // FORMAT CURRENCY
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -336,9 +418,9 @@ function AdminReturns() {
                 </div>
 
                 {/* REFUND DETAILS */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
 
-                  <div className="rounded-lg bg-[#080B12] border border-gray-800 p-4">
+                  <div className="rounded-lg border border-gray-800 bg-[#080B12] p-4">
                     <p className="text-xs text-gray-400">
                       Approved Date
                     </p>
@@ -350,7 +432,7 @@ function AdminReturns() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-[#080B12] border border-gray-800 p-4">
+                  <div className="rounded-lg border border-gray-800 bg-[#080B12] p-4">
                     <p className="text-xs text-gray-400">
                       Collection Date
                     </p>
@@ -362,7 +444,7 @@ function AdminReturns() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-[#080B12] border border-gray-800 p-4">
+                  <div className="rounded-lg border border-gray-800 bg-[#080B12] p-4">
                     <p className="text-xs text-gray-400">
                       Refund Amount
                     </p>
@@ -449,6 +531,46 @@ function AdminReturns() {
         )}
 
       </div>
+
+      {/* CUSTOM CONFIRMATION DIALOG */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-xl border border-gray-700 bg-[#111827] p-6 shadow-2xl">
+
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-full bg-orange-500/10 p-3 text-orange-400">
+                <AlertTriangle size={24} />
+              </div>
+
+              <h2 className="text-xl font-bold">
+                {confirmAction.title}
+              </h2>
+            </div>
+
+            <p className="mb-6 text-sm leading-6 text-gray-400">
+              {confirmAction.message}
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmAction(null)}
+                className="rounded-lg border border-gray-700 px-4 py-2 text-sm hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={confirmReturnAction}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${confirmAction.color}`}
+              >
+                {confirmAction.button}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

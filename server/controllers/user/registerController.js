@@ -1,5 +1,6 @@
 
 import User from "../../models/User.js";
+import PendingRegistration from "../../models/PendingRegistration.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import sendVerificationEmail from "../../services/emailServices.js";
@@ -19,6 +20,7 @@ export const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
+    // VALIDATE INPUT
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
         success: false,
@@ -29,7 +31,7 @@ export const registerUser = async (req, res) => {
     if (name.trim().length < 3 || password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Invalid name or password length",
+        message: "Name must contain at least 3 characters and password at least 8 characters",
       });
     }
 
@@ -42,53 +44,78 @@ export const registerUser = async (req, res) => {
 
     const userEmail = email.trim().toLowerCase();
 
+    // CHECK WHETHER USER ALREADY EXISTS
     const existingUser = await User.findOne({ email: userEmail });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
         message: existingUser.isEmailVerified
-          ? "Email already registered"
-          : "Please verify your existing account",
+          ? "Email already registered. Please login."
+          : "An account with this email already exists. Please contact support.",
       });
     }
 
+    // GENERATE OTP
     const otp = generateOTP();
+    const now = new Date();
 
-    console.log("Registration: creating user...");
+    const otpExpiresAt = new Date(
+      now.getTime() + 5 * 60 * 1000
+    );
 
-    const user = await User.create({
-      name: name.trim(),
-      email: userEmail,
-      password: await bcrypt.hash(password, 12),
-      otpHash: hashOTP(otp),
-      otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
-      otpLastSentAt: new Date(),
-      role: "user",
-    });
+    // HASH PASSWORD
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-    console.log("Registration: user saved:", user._id.toString());
+    // SAVE PENDING REGISTRATION
+    await PendingRegistration.findOneAndUpdate(
+      { email: userEmail },
+      {
+        $set: {
+          name: name.trim(),
+          email: userEmail,
+          password: hashedPassword,
+          otpHash: hashOTP(otp),
+          otpExpiresAt,
+          otpLastSentAt: now,
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      }
+    );
 
+    // SEND VERIFICATION EMAIL
     try {
-      await sendVerificationEmail(user.email, otp);
-
-      console.log("Registration: verification email sent");
+      await sendVerificationEmail(userEmail, otp);
     } catch (emailError) {
-      console.error("Registration email failed:", emailError.message);
+      console.error(
+        "Registration email failed:",
+        emailError.message
+      );
 
-      return res.status(201).json({
-        success: true,
+      await PendingRegistration.deleteOne({
+        email: userEmail,
+      });
+
+      return res.status(500).json({
+        success: false,
         emailSent: false,
-        message: "Account created, but verification email could not be sent. Please request a new OTP.",
-        email: user.email,
+        message:
+          "Unable to send verification email. Please try registering again.",
       });
     }
 
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       emailSent: true,
-      message: "Registration successful. Check your email for OTP",
-      email: user.email,
+      message:
+        "Registration started successfully. Please verify your email using the OTP.",
+      email: userEmail,
+      resendAvailableIn: 60,
     });
   } catch (error) {
     console.error("Registration error:", error);
@@ -96,13 +123,13 @@ export const registerUser = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Email already registered",
+        message: "Email already registered.",
       });
     }
 
     return res.status(500).json({
       success: false,
-      message: "Registration failed. Please try again",
+      message: "Registration failed. Please try again.",
     });
   }
 };

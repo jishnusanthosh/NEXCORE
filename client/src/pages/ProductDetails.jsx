@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   Package,
@@ -10,10 +11,16 @@ import {
 } from "lucide-react";
 
 import { addToCart } from "../services/cartService";
+
 import {
   addToWishlist,
   getWishlist,
 } from "../services/wishlistService";
+
+import {
+  showSuccess,
+  showError,
+} from "../services/toastService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -91,9 +98,11 @@ function ProductDetails() {
 
       await addToCart(product._id);
 
-      alert("Product added to cart successfully!");
+      showSuccess("Product added to cart successfully!");
     } catch (error) {
-      alert(error.response?.data?.message || "Failed to add product");
+      showError(
+        error.response?.data?.message || "Failed to add product to cart"
+      );
     } finally {
       setAdding(false);
     }

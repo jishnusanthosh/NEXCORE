@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogIn } from "lucide-react";
+import { LogIn, AlertTriangle } from "lucide-react";
 
 import ChatHeader from "./ChatHeader";
 import ChatHistory from "./ChatHistory";
@@ -15,6 +15,11 @@ import {
   sendMessage,
   deleteChat,
 } from "../../services/aiService";
+
+import {
+  showSuccess,
+  showError,
+} from "../../services/toastService";
 
 const AIChatModal = ({ onClose }) => {
   const navigate = useNavigate();
@@ -34,6 +39,8 @@ const AIChatModal = ({ onClose }) => {
   );
 
   const [error, setError] = useState("");
+  const [confirmChatId, setConfirmChatId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // LOAD PREVIOUS CONVERSATIONS
   useEffect(() => {
@@ -142,10 +149,8 @@ const AIChatModal = ({ onClose }) => {
     try {
       const result = await sendMessage(activeChatId, message);
 
-      // Update messages with the complete backend response
       setMessages(result.chat.messages || []);
 
-      // Update chat history
       setChats((previous) => [
         result.chat,
         ...previous.filter(
@@ -160,15 +165,20 @@ const AIChatModal = ({ onClose }) => {
     }
   };
 
-  // DELETE CHAT
-  const handleDeleteChat = async (chatId) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this conversation?"
-    );
+  // OPEN DELETE CONFIRMATION
+  const handleDeleteChat = (chatId) => {
+    setConfirmChatId(chatId);
+  };
 
-    if (!confirmed) return;
+  // CONFIRM DELETE CHAT
+  const confirmDeleteChat = async () => {
+    if (!confirmChatId || deleting) return;
+
+    const chatId = confirmChatId;
 
     try {
+      setDeleting(true);
+
       await deleteChat(chatId);
 
       const remainingChats = chats.filter(
@@ -176,6 +186,9 @@ const AIChatModal = ({ onClose }) => {
       );
 
       setChats(remainingChats);
+      setConfirmChatId(null);
+
+      showSuccess("Conversation deleted successfully.");
 
       if (activeChatId === chatId) {
         setMessages([]);
@@ -188,7 +201,13 @@ const AIChatModal = ({ onClose }) => {
         }
       }
     } catch (err) {
-      setError(err.message);
+      showError(
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to delete conversation."
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -288,6 +307,50 @@ const AIChatModal = ({ onClose }) => {
           </div>
         )}
       </div>
+
+      {/* CUSTOM DELETE CONFIRMATION */}
+      {confirmChatId && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#263244] bg-[#111827] p-6 shadow-2xl">
+
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-full bg-red-500/10 p-3 text-red-400">
+                <AlertTriangle size={23} />
+              </div>
+
+              <h3 className="text-lg font-semibold text-white">
+                Delete Conversation?
+              </h3>
+            </div>
+
+            <p className="mb-6 text-sm leading-6 text-gray-400">
+              Are you sure you want to permanently delete this conversation?
+              This action cannot be undone.
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmChatId(null)}
+                disabled={deleting}
+                className="rounded-lg border border-[#263244] px-4 py-2 text-sm text-gray-300 hover:bg-[#080B12] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmDeleteChat}
+                disabled={deleting}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 };
