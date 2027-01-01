@@ -2,6 +2,10 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Lock, Mail, Eye, EyeOff } from "lucide-react";
+import {
+  showSuccess,
+  showError,
+} from "../../services/toastService";
 
 function AdminLogin() {
   const navigate = useNavigate();
@@ -10,11 +14,15 @@ function AdminLogin() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
+
+    if (!username.trim() || !password.trim()) {
+      showWarning("Please enter your email and password.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -38,9 +46,11 @@ function AdminLogin() {
       localStorage.setItem("adminToken", data.token);
       localStorage.setItem("admin", JSON.stringify(data.admin));
 
+      showSuccess("Admin login successful!");
+
       navigate("/admin/dashboard");
     } catch (error) {
-      setError(error.message);
+      showError(error.message || "Unable to login. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -99,18 +109,10 @@ function AdminLogin() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-3.5 text-gray-400 hover:text-white"
               >
-                {showPassword ? (
-                  <EyeOff size={20} />
-                ) : (
-                  <Eye size={20} />
-                )}
+                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
             </div>
           </div>
-
-          {error && (
-            <p className="text-sm text-red-400">{error}</p>
-          )}
 
           <button
             type="submit"

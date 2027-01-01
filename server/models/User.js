@@ -101,6 +101,12 @@ const userSchema = new mongoose.Schema(
       default: "user",
     },
 
+    // CUSTOMER ACCOUNT STATUS
+    isBlocked: {
+      type: Boolean,
+      default: false,
+    },
+
     isEmailVerified: {
       type: Boolean,
       default: false,

@@ -40,6 +40,16 @@ export const loginUser = async (req, res) => {
       });
     }
 
+    // CHECK WHETHER CUSTOMER IS BLOCKED
+    if (user.isBlocked === true) {
+      return res.status(403).json({
+        success: false,
+        blocked: true,
+        message:
+          "Your account has been blocked by the administrator. Please contact our support team for assistance.",
+      });
+    }
+
     if (!user.isEmailVerified) {
       return res.status(403).json({
         message: "Please verify your email first",

@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  AlertCircle,
 } from "lucide-react";
 
 function Login() {
@@ -15,9 +16,21 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+
+  // READ STORED AUTHENTICATION MESSAGE
+  const [error, setError] = useState(() => {
+    const authMessage = sessionStorage.getItem("authMessage");
+
+    if (authMessage) {
+      sessionStorage.removeItem("authMessage");
+    }
+
+    return authMessage || "";
+  });
+
   const [loading, setLoading] = useState(false);
 
+  // HANDLE LOGIN
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
@@ -50,14 +63,14 @@ function Login() {
         throw new Error(data.message || "Login failed");
       }
 
-
+      // SAVE CUSTOMER SESSION
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
+      // NOTIFY AUTHENTICATION CHANGES
       window.dispatchEvent(new Event("authUpdated"));
 
       navigate("/", { replace: true });
-
     } catch (error) {
       setError(error.message);
     } finally {
@@ -69,7 +82,7 @@ function Login() {
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[#080B12]">
       <div className="w-full max-w-md">
 
-  
+        {/* PAGE HEADER */}
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-white">
             Welcome Back
@@ -80,10 +93,11 @@ function Login() {
           </p>
         </div>
 
+        {/* LOGIN CARD */}
         <div className="bg-[#111827] border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-xl">
           <form onSubmit={handleLogin} className="space-y-5">
 
-       
+            {/* EMAIL */}
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
                 Email Address
@@ -105,7 +119,7 @@ function Login() {
               </div>
             </div>
 
-      
+            {/* PASSWORD */}
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
                 Password
@@ -129,7 +143,9 @@ function Login() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500 transition-colors"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                 >
                   {showPassword ? (
                     <EyeOff size={18} />
@@ -140,7 +156,7 @@ function Login() {
               </div>
             </div>
 
-      
+            {/* FORGOT PASSWORD */}
             <div className="flex justify-end">
               <Link
                 to="/forgot-password"
@@ -150,14 +166,21 @@ function Login() {
               </Link>
             </div>
 
-         
+            {/* ERROR MESSAGE */}
             {error && (
-              <p className="text-sm text-red-400 text-center">
-                {error}
-              </p>
+              <div className="flex items-start gap-3 p-3 rounded-lg border border-red-500/30 bg-red-500/10">
+                <AlertCircle
+                  size={18}
+                  className="text-red-400 shrink-0 mt-0.5"
+                />
+
+                <p className="text-sm text-red-400">
+                  {error}
+                </p>
+              </div>
             )}
 
-       
+            {/* LOGIN BUTTON */}
             <button
               type="submit"
               disabled={loading}
@@ -169,6 +192,7 @@ function Login() {
             </button>
           </form>
 
+          {/* REGISTER LINK */}
           <div className="mt-7 pt-6 border-t border-gray-800 text-center">
             <p className="text-sm text-gray-400">
               Don't have an account?{" "}

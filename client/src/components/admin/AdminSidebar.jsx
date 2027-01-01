@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
+  Tags,
   ShoppingBag,
   CreditCard,
   Users,
@@ -22,6 +23,11 @@ const menuItems = [
     name: "Products",
     path: "/admin/products",
     icon: Package,
+  },
+  {
+    name: "Categories",
+    path: "/admin/categories",
+    icon: Tags,
   },
   {
     name: "Banners",

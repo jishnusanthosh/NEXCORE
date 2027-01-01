@@ -13,35 +13,17 @@ import {
 } from "lucide-react";
 
 import { addToWishlist } from "../services/wishlistService";
+import { getPublicCategories } from "../services/categoryService";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const PRODUCTS_PER_PAGE = 12;
-
-const categories = [
-  "All Products",
-  "CPU",
-  "GPU",
-  "Motherboard",
-  "RAM",
-  "Storage",
-  "Power Supply",
-  "Cabinet",
-  "Cooler",
-  "Monitor",
-  "Keyboard",
-  "Mouse",
-  "Headset",
-  "Console",
-  "Controller",
-  "Speaker",
-  "Streaming Gear",
-  "Gaming Laptop",
-];
 
 const Catalogue = () => {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(["All Products"]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -60,34 +42,68 @@ const Catalogue = () => {
 
   const serverURL = API_URL.replace(/\/api\/v1\/?$/, "");
 
+  // FETCH PUBLIC CATEGORIES
+  useEffect(() => {
+    let cancelled = false;
+
+    getPublicCategories()
+      .then((data) => {
+        if (!cancelled) {
+          const categoryNames = (data.categories || []).map(
+            (category) => category.name
+          );
+
+          setCategories(["All Products", ...categoryNames]);
+        }
+      })
+      .catch((error) => {
+        console.error("FETCH CATEGORIES ERROR:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // FETCH PRODUCTS
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-        setError("");
+    let cancelled = false;
 
-        const query =
-          selectedCategory === "All Products"
-            ? ""
-            : `?category=${encodeURIComponent(selectedCategory)}`;
+    const query =
+      selectedCategory === "All Products"
+        ? ""
+        : `?category=${encodeURIComponent(selectedCategory)}`;
 
-        const response = await fetch(`${API_URL}/products${query}`);
+    fetch(`${API_URL}/products${query}`)
+      .then(async (response) => {
         const data = await response.json();
 
         if (!response.ok) {
           throw new Error(data.message || "Failed to fetch products");
         }
 
-        setProducts(data.products || []);
-      } catch (error) {
-        setError(error.message);
-      } finally {
-        setLoading(false);
-      }
-    };
+        return data;
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setProducts(data.products || []);
+          setError("");
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
-    fetchProducts();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedCategory]);
 
   // CHANGE CATEGORY

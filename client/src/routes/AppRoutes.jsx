@@ -28,6 +28,7 @@ const PCBuilder = lazy(() => import("../pages/PCBuilder"));
 const AdminLogin = lazy(() => import("../pages/admin/AdminLogin"));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
 const AdminProducts = lazy(() => import("../pages/admin/AdminProducts"));
+const AdminCategories = lazy(() => import("../pages/admin/AdminCategories"));
 const AdminOrders = lazy(() => import("../pages/admin/AdminOrders"));
 const AdminPayments = lazy(() => import("../pages/admin/AdminPayments"));
 const AdminCustomers = lazy(() => import("../pages/admin/AdminCustomers"));
@@ -91,6 +92,7 @@ function AppRoutes() {
             <Route element={<AdminLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/products" element={<AdminProducts />} />
+              <Route path="/admin/categories" element={<AdminCategories />} />
               <Route path="/admin/banners" element={<AdminBanners />} />
               <Route path="/admin/orders" element={<AdminOrders />} />
               <Route path="/admin/payments" element={<AdminPayments />} />

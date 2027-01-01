@@ -28,6 +28,8 @@ import {
 
 import {
   getAllCustomers,
+  blockUser,
+  unblockUser,
 } from "../controllers/admin/adminCustomerController.js";
 
 import {
@@ -37,6 +39,13 @@ import {
   updateBannerStatus,
   deleteBanner,
 } from "../controllers/admin/adminBannerController.js";
+
+import {
+  getAllCategories,
+  addCategory,
+  updateCategory,
+  deleteCategory,
+} from "../controllers/admin/adminCategoryController.js";
 
 const router = express.Router();
 
@@ -48,6 +57,12 @@ router.post("/products", upload.array("images", 5), addProduct);
 router.put("/products/:id", upload.array("images", 5), updateProduct);
 router.delete("/products/:id", deleteProduct);
 
+// CATEGORY MANAGEMENT
+router.get("/categories", getAllCategories);
+router.post("/categories", addCategory);
+router.put("/categories/:id", updateCategory);
+router.delete("/categories/:id", deleteCategory);
+
 // ORDER MANAGEMENT
 router.get("/orders", getAllOrders);
 router.get("/orders/:orderId", getOrderById);
@@ -55,6 +70,8 @@ router.put("/orders/:orderId/status", updateOrderStatus);
 
 // CUSTOMER MANAGEMENT
 router.get("/users", getAllCustomers);
+router.patch("/users/:id/block", blockUser);
+router.patch("/users/:id/unblock", unblockUser);
 
 // RETURN MANAGEMENT
 router.get("/returns", getAllReturnRequests);

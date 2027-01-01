@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 
 import Product from "../../models/Products.js";
+import Category from "../../models/Category.js";
 
 // CHECK AND CALCULATE PRODUCT DISCOUNT
 const formatProduct = (product) => {
@@ -14,7 +15,6 @@ const formatProduct = (product) => {
     ? new Date(productData.discountEndDate)
     : null;
 
-  // Include the complete promotion end date
   if (endDate) {
     endDate.setHours(23, 59, 59, 999);
   }
@@ -48,6 +48,29 @@ const formatProduct = (product) => {
   };
 };
 
+// GET /api/v1/products/categories
+// GET ALL PUBLIC CATEGORIES
+export const getPublicCategories = async (req, res) => {
+  try {
+    const categories = await Category.find()
+      .select("name")
+      .sort({ name: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: categories.length,
+      categories,
+    });
+  } catch (error) {
+    console.error("GET PUBLIC CATEGORIES ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch categories.",
+    });
+  }
+};
+
 // GET /api/v1/products
 // GET ALL ACTIVE PRODUCTS
 export const getProducts = async (req, res) => {
@@ -64,9 +87,7 @@ export const getProducts = async (req, res) => {
 
     const products = await Product.find(filter)
       .populate("discountBanner", "isActive promotionType")
-      .sort({
-        createdAt: -1,
-      });
+      .sort({ createdAt: -1 });
 
     const formattedProducts = products.map(formatProduct);
 
@@ -94,9 +115,7 @@ export const getFeaturedProducts = async (req, res) => {
       isFeatured: true,
     })
       .populate("discountBanner", "isActive promotionType")
-      .sort({
-        createdAt: -1,
-      });
+      .sort({ createdAt: -1 });
 
     const formattedProducts = products.map(formatProduct);
 

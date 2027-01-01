@@ -8,29 +8,18 @@ import {
   X,
   Pencil,
 } from "lucide-react";
+
 import ImageUploader from "../../components/admin/ImageUploader";
 
-const API_URL = import.meta.env.VITE_API_URL;
+import {
+  showSuccess,
+  showError,
+  showWarning,
+} from "../../services/toastService";
 
-const categories = [
-  "CPU",
-  "GPU",
-  "Motherboard",
-  "RAM",
-  "Storage",
-  "Power Supply",
-  "Cabinet",
-  "Cooler",
-  "Monitor",
-  "Keyboard",
-  "Mouse",
-  "Headset",
-  "Console",
-  "Controller",
-  "Speaker",
-  "Streaming Gear",
-  "Gaming Laptop",
-];
+import { getCategories } from "../../services/categoryService";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 const initialCompatibility = {
   socket: "",
@@ -50,7 +39,7 @@ const initialCompatibility = {
 const initialForm = {
   name: "",
   brand: "",
-  category: "CPU",
+  category: "",
   description: "",
   price: "",
   images: [],
@@ -62,13 +51,15 @@ const initialForm = {
 
 function AdminProducts() {
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(initialForm);
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [existingImages, setExistingImages] = useState([]);
-  const [loading, setLoading] = useState(false);
+
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
 
   const adminToken = localStorage.getItem("adminToken");
 
@@ -77,12 +68,10 @@ function AdminProducts() {
 
     const serverUrl = API_URL.replace(/\/api\/v1\/?$/, "");
 
-    return image.startsWith("http")
-      ? image
-      : `${serverUrl}${image}`;
+    return image.startsWith("http") ? image : `${serverUrl}${image}`;
   };
 
-  // FETCH PRODUCTS
+  // FETCH PRODUCTS - USED BY REFRESH AND AFTER CRUD
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
@@ -96,24 +85,72 @@ function AdminProducts() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch products");
+        throw new Error(data.message || "Failed to fetch products.");
       }
 
       setProducts(data.products || []);
     } catch (error) {
-      setMessage(error.message);
+      showError(error.message || "Failed to load products.");
     } finally {
       setLoading(false);
     }
   }, [adminToken]);
 
-useEffect(() => {
-  const loadProducts = async () => {
-    await fetchProducts();
-  };
+  // INITIAL DATA LOADING
+  useEffect(() => {
+    let cancelled = false;
 
-  loadProducts();
-}, [fetchProducts]);
+    // Fetch products without calling a function that updates state
+    // synchronously inside this effect.
+    fetch(`${API_URL}/admin/products`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+      },
+    })
+      .then(async (response) => {
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to fetch products.");
+        }
+
+        return data;
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setProducts(data.products || []);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          showError(error.message || "Failed to load products.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    // Fetch dynamic categories
+    getCategories()
+      .then((data) => {
+        if (!cancelled) {
+          setCategories(data.categories || []);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          showError(
+            error.response?.data?.message || "Failed to load categories."
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminToken]);
 
   // FORM INPUT CHANGE
   const handleChange = (e) => {
@@ -142,13 +179,13 @@ useEffect(() => {
   const handleAddProduct = () => {
     setForm({
       ...initialForm,
+      category: categories[0]?.name || "",
       compatibility: { ...initialCompatibility },
       images: [],
     });
 
     setExistingImages([]);
     setEditingId(null);
-    setMessage("");
     setShowForm(true);
   };
 
@@ -159,7 +196,7 @@ useEffect(() => {
     setForm({
       name: product.name || "",
       brand: product.brand || "",
-      category: product.category || "CPU",
+      category: product.category || "",
       description: product.description || "",
       price: product.price ?? "",
       images: [],
@@ -168,9 +205,13 @@ useEffect(() => {
       isActive: product.isActive ?? true,
       compatibility: {
         socket: compatibility.socket || "",
-        supportedSockets: (compatibility.supportedSockets || []).join(", "),
+        supportedSockets: (
+          compatibility.supportedSockets || []
+        ).join(", "),
         ramType: compatibility.ramType || "",
-        supportedRamTypes: (compatibility.supportedRamTypes || []).join(", "),
+        supportedRamTypes: (
+          compatibility.supportedRamTypes || []
+        ).join(", "),
         formFactor: compatibility.formFactor || "",
         supportedFormFactors: (
           compatibility.supportedFormFactors || []
@@ -186,18 +227,19 @@ useEffect(() => {
 
     setExistingImages(product.images || []);
     setEditingId(product._id);
-    setMessage("");
     setShowForm(true);
   };
 
   // CLOSE FORM
   const handleCloseForm = () => {
     setShowForm(false);
+
     setForm({
       ...initialForm,
       compatibility: { ...initialCompatibility },
       images: [],
     });
+
     setExistingImages([]);
     setEditingId(null);
   };
@@ -230,33 +272,113 @@ useEffect(() => {
       "coolerHeight",
       "maxCoolerHeight",
     ].forEach((field) => {
-      compatibility[field] = Number(compatibility[field]) || 0;
+      compatibility[field] =
+        compatibility[field] === ""
+          ? 0
+          : Number(compatibility[field]);
     });
 
     return compatibility;
   };
 
+  // VALIDATE PRODUCT FORM
+  const validateForm = () => {
+    const name = form.name.trim();
+    const brand = form.brand.trim();
+    const description = form.description.trim();
+    const price = Number(form.price);
+    const stock = Number(form.stock);
+
+    if (name.length < 5 || name.length > 100) {
+      showWarning(
+        "Product name must contain between 5 and 100 characters."
+      );
+      return false;
+    }
+
+    if (brand.length < 2 || brand.length > 50) {
+      showWarning(
+        "Brand name must contain between 2 and 50 characters."
+      );
+      return false;
+    }
+
+    if (!categories.some((category) => category.name === form.category)) {
+      showWarning("Please select a valid product category.");
+      return false;
+    }
+
+    if (form.price === "" || !Number.isFinite(price) || price <= 0) {
+      showWarning("Product price must be greater than 0.");
+      return false;
+    }
+
+    if (form.stock === "" || !Number.isInteger(stock) || stock < 1) {
+      showWarning("Stock must be a whole number greater than 0.");
+      return false;
+    }
+
+    if (description.length < 10 || description.length > 1000) {
+      showWarning(
+        "Description must contain between 10 and 1000 characters."
+      );
+      return false;
+    }
+
+    if (!editingId && form.images.length === 0) {
+      showWarning("Please upload at least one product image.");
+      return false;
+    }
+
+    if (form.images.length > 5) {
+      showWarning("You can upload a maximum of 5 product images.");
+      return false;
+    }
+
+    const numericFields = [
+      "gpuLength",
+      "maxGpuLength",
+      "wattage",
+      "requiredWattage",
+      "coolerHeight",
+      "maxCoolerHeight",
+    ];
+
+    for (const field of numericFields) {
+      const value = form.compatibility[field];
+
+      if (value !== "") {
+        const number = Number(value);
+
+        if (!Number.isFinite(number) || number <= 0) {
+          showWarning(
+            `${field} must be greater than 0 when provided.`
+          );
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
   // ADD / UPDATE PRODUCT
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMessage("");
 
-    if (!editingId && form.images.length === 0) {
-      setMessage("Please upload at least one product image");
-      return;
-    }
+    if (!validateForm()) return;
 
     try {
       setSaving(true);
 
       const formData = new FormData();
 
-      formData.append("name", form.name);
-      formData.append("brand", form.brand);
+      formData.append("name", form.name.trim());
+      formData.append("brand", form.brand.trim());
       formData.append("category", form.category);
-      formData.append("description", form.description);
-      formData.append("price", form.price);
-      formData.append("stock", form.stock);
+      formData.append("description", form.description.trim());
+      formData.append("price", Number(form.price));
+      formData.append("stock", Number(form.stock));
       formData.append("isFeatured", form.isFeatured);
       formData.append("isActive", form.isActive);
 
@@ -284,24 +406,19 @@ useEffect(() => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.message ||
-            (editingId
-              ? "Failed to update product"
-              : "Failed to add product")
-        );
+        throw new Error(data.message || "Failed to save product.");
       }
 
-      setMessage(
+      showSuccess(
         editingId
-          ? "Product updated successfully"
-          : "Product added successfully"
+          ? "Product updated successfully."
+          : "Product added successfully."
       );
 
       handleCloseForm();
       await fetchProducts();
     } catch (error) {
-      setMessage(error.message);
+      showError(error.message || "Unable to save product.");
     } finally {
       setSaving(false);
     }
@@ -326,16 +443,16 @@ useEffect(() => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to delete product");
+        throw new Error(data.message || "Failed to delete product.");
       }
 
       setProducts((prev) =>
         prev.filter((product) => product._id !== id)
       );
 
-      setMessage("Product deleted successfully");
+      showSuccess("Product deleted successfully.");
     } catch (error) {
-      setMessage(error.message);
+      showError(error.message || "Unable to delete product.");
     }
   };
 
@@ -356,7 +473,8 @@ useEffect(() => {
         name={name}
         value={form.compatibility[name]}
         onChange={handleCompatibilityChange}
-        min={type === "number" ? "0" : undefined}
+        min={type === "number" ? "0.01" : undefined}
+        step={type === "number" ? "any" : undefined}
         className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
         placeholder={placeholder}
       />
@@ -522,27 +640,14 @@ useEffect(() => {
           <button
             type="button"
             onClick={handleAddProduct}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-700"
+            disabled={categories.length === 0}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={18} />
             Add Product
           </button>
         </div>
       </div>
-
-      {/* MESSAGE */}
-      {message && (
-        <div className="flex items-center justify-between rounded-lg border border-[#263244] bg-[#111827] px-4 py-3 text-sm">
-          <span>{message}</span>
-
-          <button
-            type="button"
-            onClick={() => setMessage("")}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
 
       {/* ADD / EDIT FORM */}
       {showForm && (
@@ -570,13 +675,20 @@ useEffect(() => {
                 </label>
 
                 <input
+                  type="text"
                   name="name"
                   value={form.name}
                   onChange={handleChange}
+                  minLength={5}
+                  maxLength={100}
                   required
                   className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                   placeholder="Enter product name"
                 />
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Minimum 5 and maximum 100 characters.
+                </p>
               </div>
 
               <div>
@@ -585,9 +697,12 @@ useEffect(() => {
                 </label>
 
                 <input
+                  type="text"
                   name="brand"
                   value={form.brand}
                   onChange={handleChange}
+                  minLength={2}
+                  maxLength={50}
                   required
                   className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                   placeholder="Enter brand"
@@ -603,11 +718,15 @@ useEffect(() => {
                   name="category"
                   value={form.category}
                   onChange={handleChange}
-                  className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
+                  required
+                  disabled={categories.length === 0}
+                  className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500 disabled:opacity-50"
                 >
+                  <option value="">Select Category</option>
+
                   {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
+                    <option key={category._id} value={category.name}>
+                      {category.name}
                     </option>
                   ))}
                 </select>
@@ -623,7 +742,8 @@ useEffect(() => {
                   name="price"
                   value={form.price}
                   onChange={handleChange}
-                  min="0"
+                  min="0.01"
+                  step="0.01"
                   required
                   className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                   placeholder="Enter price"
@@ -640,7 +760,8 @@ useEffect(() => {
                   name="stock"
                   value={form.stock}
                   onChange={handleChange}
-                  min="0"
+                  min="1"
+                  step="1"
                   required
                   className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                   placeholder="Enter stock quantity"
@@ -658,15 +779,21 @@ useEffect(() => {
                 name="description"
                 value={form.description}
                 onChange={handleChange}
+                minLength={10}
+                maxLength={1000}
                 required
                 rows={4}
                 className="w-full rounded-lg border border-[#263244] bg-[#080B12] px-4 py-3 outline-none focus:border-blue-500"
                 placeholder="Enter product description"
               />
+
+              <p className="mt-1 text-xs text-gray-500">
+                Minimum 10 and maximum 1000 characters.
+              </p>
             </div>
 
             {/* PC COMPATIBILITY */}
-            <div className="rounded-xl border border-blue-500/30 bg-[#080B12] p-5 space-y-5">
+            <div className="space-y-5 rounded-xl border border-blue-500/30 bg-[#080B12] p-5">
               <div>
                 <h3 className="font-semibold text-blue-400">
                   PC Builder Compatibility
@@ -729,6 +856,10 @@ useEffect(() => {
                   }))
                 }
               />
+
+              <p className="mt-2 text-xs text-gray-500">
+                Maximum 5 images. At least 1 image is required when creating a product.
+              </p>
             </div>
 
             {/* PRODUCT OPTIONS */}
@@ -768,7 +899,7 @@ useEffect(() => {
 
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || categories.length === 0}
                 className="rounded-lg bg-blue-600 px-5 py-2 font-medium hover:bg-blue-700 disabled:opacity-50"
               >
                 {saving
@@ -850,9 +981,7 @@ useEffect(() => {
                     ₹{Number(product.price).toLocaleString("en-IN")}
                   </td>
 
-                  <td className="px-5 py-4">
-                    {product.stock}
-                  </td>
+                  <td className="px-5 py-4">{product.stock}</td>
 
                   <td className="px-5 py-4">
                     <span
