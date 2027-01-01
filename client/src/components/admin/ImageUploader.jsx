@@ -1,24 +1,29 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Cropper from "react-easy-crop";
 import { ImagePlus, X, Check } from "lucide-react";
 
-function ImageUploader({ images = [], setImages }) {
-  const safeImages = Array.isArray(images) ? images : [];
+const EMPTY_IMAGES = [];
+
+function ImageUploader({ images, setImages }) {
+  const safeImages = useMemo(
+    () => (Array.isArray(images) ? images : EMPTY_IMAGES),
+    [images]
+  );
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [queue, setQueue] = useState([]);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [croppedArea, setCroppedArea] = useState(null);
-  const [previews, setPreviews] = useState([]);
+
+  const previews = useMemo(
+    () => safeImages.map((file) => URL.createObjectURL(file)),
+    [safeImages]
+  );
 
   useEffect(() => {
-    const urls = safeImages.map((file) => URL.createObjectURL(file));
-
-    setPreviews(urls);
-
-    return () => urls.forEach(URL.revokeObjectURL);
-  }, [safeImages]);
+    return () => previews.forEach((url) => URL.revokeObjectURL(url));
+  }, [previews]);
 
   useEffect(() => {
     return () => {

@@ -80,7 +80,7 @@ export const loginUser = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("Login error:", error.message);
+    console.error("Login error:", error.message);
 
     return res.status(500).json({
       message: "Login failed",

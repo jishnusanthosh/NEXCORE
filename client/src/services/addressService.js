@@ -33,23 +33,6 @@ export const addAddress = async (address) => {
   return response.data;
 };
 
-// Update Address
-export const updateAddress = async (addressId, address) => {
-  const token = localStorage.getItem("token");
-
-  const response = await axios.put(
-    `${API_URL}/update/${addressId}`,
-    address,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
-
-  return response.data;
-};
-
 // Delete Address
 export const deleteAddress = async (addressId) => {
   const token = localStorage.getItem("token");

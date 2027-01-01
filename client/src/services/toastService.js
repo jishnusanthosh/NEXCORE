@@ -13,18 +13,6 @@ export const showWarning = (message) => {
   toast.warning(message);
 };
 
-export const showInfo = (message) => {
-  toast.info(message);
-};
-
 export const showLoading = (message) => {
   return toast.loading(message);
-};
-
-export const dismissToast = (toastId) => {
-  toast.dismiss(toastId);
-};
-
-export const showPromise = (promise, messages) => {
-  return toast.promise(promise, messages);
 };

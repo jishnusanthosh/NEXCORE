@@ -115,7 +115,7 @@ const Navbar = () => {
           window.dispatchEvent(new Event("authExpired"));
         }
 
-        console.log("Cart/account check:", error.message);
+        console.error("Cart/account check failed:", error.message);
       } finally {
         checking = false;
       }

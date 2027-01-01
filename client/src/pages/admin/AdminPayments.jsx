@@ -9,7 +9,43 @@ function AdminPayments() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    let ignore = false;
+
+    const loadPayments = async () => {
+      try {
+        const token = localStorage.getItem("adminToken");
+
+        const response = await axios.get(`${API_URL}/admin/orders`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!ignore) {
+          setOrders(response.data.orders || []);
+        }
+      } catch (error) {
+        if (!ignore) {
+          console.error("Failed to fetch payments:", error);
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadPayments();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   const fetchPayments = async () => {
+    setLoading(true);
+
     try {
       const token = localStorage.getItem("adminToken");
 
@@ -26,10 +62,6 @@ function AdminPayments() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchPayments();
-  }, []);
 
   const paidOrders = orders.filter(
     (order) => order.paymentStatus === "Paid"
@@ -51,8 +83,10 @@ function AdminPayments() {
         </div>
 
         <button
+          type="button"
           onClick={fetchPayments}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-700"
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw size={16} />
           Refresh

@@ -76,18 +76,3 @@ export const removeFromCart = async (productId) => {
 
   return response.data;
 };
-
-// Clear Cart
-export const clearCart = async () => {
-  const token = localStorage.getItem("token");
-
-  const response = await axios.delete(`${API_URL}/clear`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  updateCartCount();
-
-  return response.data;
-};

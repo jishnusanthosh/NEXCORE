@@ -15,19 +15,19 @@ const Cart = () => {
       const result = await getCart();
       setCart(result.cart.items || []);
     } catch (error) {
-      console.log(error);
+      console.error("Failed to fetch cart:", error);
     } finally {
       setLoading(false);
     }
   };
 
-useEffect(() => {
-  const timer = setTimeout(() => {
-    fetchCart();
-  }, 0);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchCart();
+    }, 0);
 
-  return () => clearTimeout(timer);
-}, []);
+    return () => clearTimeout(timer);
+  }, []);
 
   const getImageURL = (image) => {
     if (!image) return "";
@@ -50,7 +50,7 @@ useEffect(() => {
       await updateCart(productId, quantity);
       await fetchCart();
     } catch (error) {
-      console.log(error);
+      console.error("Failed to update cart quantity:", error);
     }
   };
 
@@ -59,7 +59,7 @@ useEffect(() => {
       await removeFromCart(productId);
       await fetchCart();
     } catch (error) {
-      console.log(error);
+      console.error("Failed to remove cart item:", error);
     }
   };
 
@@ -128,9 +128,6 @@ useEffect(() => {
                     <img
                       src={getImageURL(product.images?.[0])}
                       alt={product.name}
-                      onError={(e) => {
-                        console.log("Image failed:", e.target.src);
-                      }}
                       className="h-16 w-16 rounded-lg bg-[#080B12] object-contain"
                     />
 
